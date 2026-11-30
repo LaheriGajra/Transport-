@@ -1,7 +1,13 @@
 import { Router } from 'express'
 import { prisma } from '../db.js'
+import { getMapTileConfig } from '../lib/mapTiles.js'
 
 const router = Router()
+
+/** Public map tile config for Leaflet (MapTiler / Geoapify key when set). */
+router.get('/map-tiles', (_req, res) => {
+  res.json({ data: getMapTileConfig() })
+})
 
 /** Consignor portal: look up LR / bilty by number (limited public fields). */
 router.get('/bilty', async (req, res, next) => {

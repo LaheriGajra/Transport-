@@ -389,6 +389,20 @@ export async function postTrackingPing(payload: {
   return result.data
 }
 
+export type MapTileConfig = {
+  provider: string
+  url: string
+  attribution: string
+  maxZoom: number
+  subdomains?: string
+  apiKeyConfigured: boolean
+}
+
+export async function fetchMapTileConfig() {
+  const result = await request<{ data: MapTileConfig }>('/api/public/map-tiles')
+  return result.data
+}
+
 export async function lookupPublicBilty(lr: string) {
   const result = await request<{ data: Record<string, unknown> }>(`/api/public/bilty?lr=${encodeURIComponent(lr)}`)
   return result.data
