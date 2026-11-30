@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { prisma } from '../db.js'
 import { requireAuth, type AuthRequest } from '../middleware/auth.js'
 import { buildConsentLink, buildWhatsAppConsentLink, publicWebOrigin } from '../lib/publicWebOrigin.js'
+import { isCoordsOnlyLabel, reverseGeocode } from '../lib/reverseGeocode.js'
 import { getSimTrackingProvider, normalizeMsisdn } from '../services/simTracking.js'
 
 const router = Router()
@@ -95,6 +96,15 @@ function mapDevice(d: {
   }
 }
 
+async function resolveLocationLabel(lat: number, lng: number, provided?: string | null) {
+  if (provided?.trim() && !isCoordsOnlyLabel(provided) && !provided.startsWith('DEMO')) {
+    return provided.trim()
+  }
+  const place = await reverseGeocode(lat, lng)
+  if (place) return place
+  return `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+}
+
 async function applyPing(deviceId: string, data: {
   latitude: number
   longitude: number
@@ -104,8 +114,7 @@ async function applyPing(deviceId: string, data: {
   locationLabel?: string | null
 }) {
   const now = new Date()
-  const label = data.locationLabel?.trim()
-    || `Live GPS · ${data.latitude.toFixed(5)}, ${data.longitude.toFixed(5)}`
+  const label = await resolveLocationLabel(data.latitude, data.longitude, data.locationLabel)
   const [, updated] = await prisma.$transaction([
     prisma.trackingPing.create({
       data: {
@@ -125,7 +134,7 @@ async function applyPing(deviceId: string, data: {
         speedKmph: data.speedKmph ?? null,
         heading: data.heading ?? null,
         accuracyM: data.accuracyM ?? null,
-        location: label.startsWith('DEMO') ? `Live GPS · ${data.latitude.toFixed(5)}, ${data.longitude.toFixed(5)}` : label,
+        location: label,
         lastUpdate: now.toLocaleString('en-IN'),
         lastSeenAt: now,
         status: 'LIVE',
@@ -202,7 +211,7 @@ router.post('/ping', async (req, res, next) => {
 
     const updated = await applyPing(device.id, {
       ...parsed.data,
-      locationLabel: parsed.data.locationLabel?.startsWith('DEMO')
+      locationLabel: parsed.data.locationLabel?.startsWith('DEMO') || isCoordsOnlyLabel(parsed.data.locationLabel)
         ? null
         : parsed.data.locationLabel
     })
@@ -401,13 +410,27 @@ router.post('/devices/:id/refresh', async (req: AuthRequest, res, next) => {
     })
     if (!device) return res.status(404).json({ message: 'Vehicle not found' })
     await refreshSimFromProvider(device)
-    const fresh = await prisma.trackingDevice.findUnique({ where: { id: device.id }, include: { company: true } })
+
+    let fresh = await prisma.trackingDevice.findUnique({ where: { id: device.id }, include: { company: true } })
+    if (fresh?.latitude != null && fresh.longitude != null && isCoordsOnlyLabel(fresh.location)) {
+      const place = await reverseGeocode(fresh.latitude, fresh.longitude)
+      if (place) {
+        fresh = await prisma.trackingDevice.update({
+          where: { id: fresh.id },
+          data: { location: place },
+          include: { company: true }
+        })
+      }
+    }
+
     const mapped = mapDevice(fresh!, fresh!.company.name, req)
-    const hasLive = mapped.latitude != null && mapped.status === 'LIVE'
+    const hasLive = mapped.latitude != null && (mapped.status === 'LIVE' || mapped.status === 'STALE')
     res.json({
       data: mapped,
       message: hasLive
-        ? 'Showing latest live GPS from the driver’s phone.'
+        ? mapped.location
+          ? `Location: ${mapped.location}`
+          : 'Showing latest live GPS from the driver’s phone.'
         : mapped.consentStatus === 'APPROVED'
           ? 'Waiting for GPS — ask the driver to keep the consent page open with location on.'
           : 'Send the WhatsApp / consent link. Live map pin appears when the driver allows GPS (free).'

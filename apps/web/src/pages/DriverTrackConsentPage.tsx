@@ -60,7 +60,7 @@ export default function DriverTrackConsentPage() {
             : null,
           heading: pos.coords.heading != null && pos.coords.heading >= 0 ? pos.coords.heading : null,
           accuracyM: pos.coords.accuracy,
-          locationLabel: `Live GPS · ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`
+          locationLabel: null
         })
           .then(() => {
             setLastSentAt(new Date().toLocaleTimeString('en-IN'))
