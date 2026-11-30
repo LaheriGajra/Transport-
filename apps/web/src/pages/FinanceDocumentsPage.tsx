@@ -1,0 +1,295 @@
+import { useEffect, useState } from 'react'
+import { CreditCard, Plus, Printer, Search, X } from 'lucide-react'
+import {
+  createInvoiceFromBilties, createPaidAdvice, createPaymentReceipt,
+  fetchBilties, fetchLetterhead, fetchPaymentDocs, fetchModule
+} from '../api'
+import NumericInput from '../components/NumericInput'
+import { formatInr } from '../lib/format'
+import type { Bilty, Letterhead, PaymentDoc } from '../types/documents'
+import type { RecordItem } from '../types'
+
+type Mode = 'overview' | 'invoice' | 'receipt' | 'advice'
+
+export default function FinanceDocumentsPage({ initialMode = 'overview' }: { initialMode?: Mode }) {
+  const [mode, setMode] = useState<Mode>(initialMode)
+  const [unbilled, setUnbilled] = useState<Bilty[]>([])
+  const [selected, setSelected] = useState<string[]>([])
+  const [docs, setDocs] = useState<PaymentDoc[]>([])
+  const [customers, setCustomers] = useState<RecordItem[]>([])
+  const [transporters, setTransporters] = useState<RecordItem[]>([])
+  const [letterhead, setLetterhead] = useState<Letterhead | null>(null)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [query, setQuery] = useState('')
+  const [viewDoc, setViewDoc] = useState<PaymentDoc | null>(null)
+  const [receiptForm, setReceiptForm] = useState({ partyName: '', amount: '', mode: 'UPI', invoiceRef: '', tripRef: '', reference: '', note: '' })
+  const [adviceForm, setAdviceForm] = useState({ partyName: '', amount: '', mode: 'NEFT', lrNumber: '', tripRef: '', reference: '', note: '' })
+
+  const load = async () => {
+    setError('')
+    try {
+      const [b, d, c, t, lh] = await Promise.all([
+        fetchBilties(true),
+        fetchPaymentDocs(),
+        fetchModule('customers'),
+        fetchModule('transporters'),
+        fetchLetterhead()
+      ])
+      setUnbilled(b)
+      setDocs(d)
+      setCustomers(c)
+      setTransporters(t)
+      setLetterhead(lh)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load finance documents')
+    }
+  }
+
+  useEffect(() => { void load() }, [])
+  useEffect(() => { setMode(initialMode) }, [initialMode])
+
+  const filteredDocs = docs.filter((d) => Object.values(d).join(' ').toLowerCase().includes(query.toLowerCase()))
+
+  const toggle = (id: string) => {
+    setSelected((old) => old.includes(id) ? old.filter((x) => x !== id) : [...old, id])
+  }
+
+  const makeInvoice = async () => {
+    if (selected.length === 0) {
+      setError('Select at least one unbilled LR')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      await createInvoiceFromBilties({ biltyIds: selected })
+      setSelected([])
+      setMode('overview')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invoice creation failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveReceipt = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      const created = await createPaymentReceipt({
+        ...receiptForm,
+        amount: Number(receiptForm.amount || 0)
+      })
+      setViewDoc(created)
+      setMode('overview')
+      setReceiptForm({ partyName: '', amount: '', mode: 'UPI', invoiceRef: '', tripRef: '', reference: '', note: '' })
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save payment receipt')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveAdvice = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      const created = await createPaidAdvice({
+        ...adviceForm,
+        amount: Number(adviceForm.amount || 0)
+      })
+      setViewDoc(created)
+      setMode('overview')
+      setAdviceForm({ partyName: '', amount: '', mode: 'NEFT', lrNumber: '', tripRef: '', reference: '', note: '' })
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save paid advice')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="page-stack">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">FINANCE</div>
+          <h1>{mode === 'invoice' ? 'Invoice from Lorry Receipts' : mode === 'receipt' ? 'Payment Receipt' : mode === 'advice' ? 'Paid Advice' : 'Billing & Settlements'}</h1>
+          <p>Create invoices from unbilled LRs, party payment receipts and transporter paid advice.</p>
+        </div>
+        <div className="heading-actions">
+          <button className="btn btn-outline" onClick={() => setMode('advice')}><Plus size={16} /> Paid advice</button>
+          <button className="btn btn-outline" onClick={() => setMode('receipt')}><Plus size={16} /> Payment receipt</button>
+          <button className="btn btn-primary" onClick={() => setMode('invoice')}><Plus size={16} /> Invoice from LRs</button>
+        </div>
+      </div>
+
+      {error && <div className="api-error">{error}</div>}
+
+      {mode === 'overview' && (
+        <>
+          <div className="stats-grid">
+            <div className="stat-card"><span>Unbilled LRs</span><strong>{unbilled.length}</strong><small className="muted">Ready for invoicing</small></div>
+            <div className="stat-card"><span>Payment docs</span><strong>{docs.length}</strong><small className="positive">Receipts & advice</small></div>
+            <div className="stat-card"><span>Unbilled freight</span><strong>{formatInr(unbilled.reduce((s, b) => s + b.freight, 0))}</strong><small className="muted">Selected later</small></div>
+            <div className="stat-card"><span>Workflow</span><strong>LR → Invoice → Receipt</strong><small className="positive">Document linked</small></div>
+          </div>
+          <div className="toolbar">
+            <div className="search-box"><Search size={16} /><input placeholder="Search receipts / advice…" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+          </div>
+          <section className="panel data-panel">
+            <div className="panel-head"><div><h2>Payment documents</h2><p>Party receipts and transporter paid advice</p></div></div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>DOC NO.</th><th>TYPE</th><th>PARTY</th><th>DATE</th><th>MODE</th><th>AMOUNT</th><th></th></tr></thead>
+                <tbody>
+                  {filteredDocs.map((d) => (
+                    <tr key={d.id}>
+                      <td className="id-cell">{d.paymentNumber}</td>
+                      <td>{d.docType === 'PAYMENT_RECEIPT' ? 'Payment receipt' : d.docType === 'PAID_ADVICE' ? 'Paid advice' : 'Payment'}</td>
+                      <td>{d.partyName}</td>
+                      <td>{d.paymentDate ?? '—'}</td>
+                      <td>{d.mode}</td>
+                      <td className="amount">{formatInr(d.amount)}</td>
+                      <td><button className="btn btn-outline btn-sm" onClick={() => setViewDoc(d)}>View</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredDocs.length === 0 && <div className="empty-state">No payment documents yet.</div>}
+            </div>
+          </section>
+        </>
+      )}
+
+      {mode === 'invoice' && (
+        <section className="panel data-panel">
+          <div className="panel-head">
+            <div><h2>Select unbilled lorry receipts</h2><p>One invoice can include multiple LRs for the same customer.</p></div>
+            <button className="btn btn-outline" onClick={() => setMode('overview')}>Back</button>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th></th><th>LR NO.</th><th>CONSIGNOR</th><th>ROUTE</th><th>FREIGHT</th></tr></thead>
+              <tbody>
+                {unbilled.map((b) => (
+                  <tr key={b.id}>
+                    <td><input type="checkbox" checked={selected.includes(b.id)} onChange={() => toggle(b.id)} /></td>
+                    <td className="id-cell">{b.lrNumber}</td>
+                    <td>{b.consignor}</td>
+                    <td>{b.origin} → {b.destination}</td>
+                    <td className="amount">{formatInr(b.freight)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {unbilled.length === 0 && <div className="empty-state">No unbilled LRs available.</div>}
+          </div>
+          <div className="modal-foot" style={{ borderTop: '1px solid #edf0f5', padding: '14px 18px' }}>
+            <div className="amount">Selected: {formatInr(unbilled.filter((b) => selected.includes(b.id)).reduce((s, b) => s + b.freight, 0))}</div>
+            <button className="btn btn-primary" disabled={saving} onClick={() => void makeInvoice()}>
+              <CreditCard size={16} /> {saving ? 'Creating…' : 'Create invoice'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {mode === 'receipt' && (
+        <section className="panel settings-card">
+          <div className="panel-head"><div><h2>Receive party payment</h2><p>Creates a printable payment receipt and ledger credit.</p></div><button className="btn btn-outline" onClick={() => setMode('overview')}>Back</button></div>
+          <div className="form-grid">
+            <label>Customer / party *
+              <input list="customerOptions" value={receiptForm.partyName} onChange={(e) => setReceiptForm({ ...receiptForm, partyName: e.target.value })} />
+              <datalist id="customerOptions">{customers.map((c) => <option key={c.id} value={c['0']} />)}</datalist>
+            </label>
+            <label>Amount (₹) *<NumericInput mode="decimal" required value={receiptForm.amount} onChange={(amount) => setReceiptForm({ ...receiptForm, amount })} placeholder="0" /></label>
+            <label>Mode<select value={receiptForm.mode} onChange={(e) => setReceiptForm({ ...receiptForm, mode: e.target.value })}>
+              <option>UPI</option><option>NEFT</option><option>RTGS</option><option>IMPS</option><option>Cash</option><option>Cheque</option>
+            </select></label>
+            <label>Invoice reference<input value={receiptForm.invoiceRef} onChange={(e) => setReceiptForm({ ...receiptForm, invoiceRef: e.target.value })} /></label>
+            <label>Trip reference<input value={receiptForm.tripRef} onChange={(e) => setReceiptForm({ ...receiptForm, tripRef: e.target.value })} /></label>
+            <label>UTR / reference<input value={receiptForm.reference} onChange={(e) => setReceiptForm({ ...receiptForm, reference: e.target.value })} /></label>
+            <label className="full">Note<input value={receiptForm.note} onChange={(e) => setReceiptForm({ ...receiptForm, note: e.target.value })} /></label>
+          </div>
+          <button className="btn btn-primary" style={{ marginTop: 16 }} disabled={saving} onClick={() => void saveReceipt()}>
+            {saving ? 'Saving…' : 'Save payment receipt'}
+          </button>
+        </section>
+      )}
+
+      {mode === 'advice' && (
+        <section className="panel settings-card">
+          <div className="panel-head"><div><h2>Paid advice to transporter</h2><p>Record payout to truck supplier with printable advice.</p></div><button className="btn btn-outline" onClick={() => setMode('overview')}>Back</button></div>
+          <div className="form-grid">
+            <label>Transporter *
+              <input list="transporterOptions" value={adviceForm.partyName} onChange={(e) => setAdviceForm({ ...adviceForm, partyName: e.target.value })} />
+              <datalist id="transporterOptions">{transporters.map((t) => <option key={t.id} value={t['0']} />)}</datalist>
+            </label>
+            <label>Amount (₹) *<NumericInput mode="decimal" required value={adviceForm.amount} onChange={(amount) => setAdviceForm({ ...adviceForm, amount })} placeholder="0" /></label>
+            <label>Mode<select value={adviceForm.mode} onChange={(e) => setAdviceForm({ ...adviceForm, mode: e.target.value })}>
+              <option>NEFT</option><option>RTGS</option><option>IMPS</option><option>UPI</option><option>Cash</option>
+            </select></label>
+            <label>LR number<input value={adviceForm.lrNumber} onChange={(e) => setAdviceForm({ ...adviceForm, lrNumber: e.target.value })} /></label>
+            <label>Trip reference<input value={adviceForm.tripRef} onChange={(e) => setAdviceForm({ ...adviceForm, tripRef: e.target.value })} /></label>
+            <label>UTR / reference<input value={adviceForm.reference} onChange={(e) => setAdviceForm({ ...adviceForm, reference: e.target.value })} /></label>
+            <label className="full">Note<input value={adviceForm.note} onChange={(e) => setAdviceForm({ ...adviceForm, note: e.target.value })} /></label>
+          </div>
+          <button className="btn btn-primary" style={{ marginTop: 16 }} disabled={saving} onClick={() => void saveAdvice()}>
+            {saving ? 'Saving…' : 'Save paid advice'}
+          </button>
+        </section>
+      )}
+
+      {viewDoc && letterhead && (
+        <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setViewDoc(null) }}>
+          <div className="modal modal-wide print-modal">
+            <div className="modal-head no-print">
+              <div><h2>{viewDoc.docType === 'PAID_ADVICE' ? 'Paid advice' : 'Payment receipt'} · {viewDoc.paymentNumber}</h2></div>
+              <button className="icon-btn" onClick={() => setViewDoc(null)}><X /></button>
+            </div>
+            <div className="modal-body-pad">
+              <div className="lrpaper print-sheet">
+                <div className="lr-top">
+                  <div className="lr-brand-block">
+                    {letterhead.logoUrl && <img className="lr-logo" src={letterhead.logoUrl} alt="" />}
+                    <div>
+                      <div className="lr-company">{letterhead.name}</div>
+                      <div>{letterhead.address || '—'}</div>
+                    </div>
+                  </div>
+                  <div className="lr-title">
+                    <strong>{viewDoc.docType === 'PAID_ADVICE' ? 'PAID ADVICE' : 'PAYMENT RECEIPT'}</strong>
+                    <span>{viewDoc.direction === 'RECEIVABLE' ? 'Money received' : 'Payment made'}</span>
+                  </div>
+                </div>
+                <div className="lr-number">
+                  <span><b>Doc no.:</b> {viewDoc.paymentNumber}</span>
+                  <span><b>Date:</b> {viewDoc.paymentDate || '—'}</span>
+                </div>
+                <div className="lr-parties">
+                  <div><b>{viewDoc.direction === 'RECEIVABLE' ? 'RECEIVED FROM' : 'PAID TO'}</b><p>{viewDoc.partyName}</p></div>
+                  <div><b>AMOUNT</b><p>{formatInr(viewDoc.amount)}</p></div>
+                </div>
+                <div className="lr-grid">
+                  <div><b>Payment method</b><span>{viewDoc.mode}</span></div>
+                  <div><b>UTR / Reference</b><span>{viewDoc.reference || '—'}</span></div>
+                  <div><b>Trip</b><span>{viewDoc.tripRef || '—'}</span></div>
+                  <div><b>LR / Invoice</b><span>{viewDoc.lrNumber || viewDoc.invoiceRef || '—'}</span></div>
+                </div>
+                <div className="lr-declaration">{viewDoc.note || 'Recorded in TransWeb ledger. Verify bank settlement for electronic payments.'}</div>
+                <div className="lr-sign"><div>Prepared by</div><div>Authorised signatory</div></div>
+              </div>
+            </div>
+            <div className="modal-foot no-print">
+              <button className="btn btn-outline" onClick={() => setViewDoc(null)}>Close</button>
+              <button className="btn btn-primary" onClick={() => window.print()}><Printer size={16} /> Print / Save PDF</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

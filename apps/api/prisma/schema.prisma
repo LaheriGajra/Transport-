@@ -1,0 +1,620 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  OPERATIONS
+  ACCOUNTS
+  DISPATCH
+  VIEWER
+}
+
+enum TripStatus {
+  BOOKED
+  LOADING
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentDirection {
+  RECEIVABLE
+  PAYABLE
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+model Company {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  phone        String?
+  gstin        String?
+  address      String?
+  productName  String        @default("TransWeb")
+  letterheadNote String?
+  logoUrl      String?
+  planId       String?
+  planLabel    String?
+  planDays     Int?
+  planExpiresAt DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  users        User[]
+  branches     Branch[]
+  customers    Customer[]
+  transporters Transporter[]
+  vehicles     Vehicle[]
+  trips        Trip[]
+  bookings     Booking[]
+  quotations   Quotation[]
+  loadingSlips LoadingSlip[]
+  bilties      Bilty[]
+  hiringNotes  HiringNote[]
+  memos        Memo[]
+  pods         Pod[]
+  invoices     Invoice[]
+  payments     Payment[]
+  expenses     Expense[]
+  ledgers      LedgerEntry[]
+  tracking     TrackingDevice[]
+  reports      Report[]
+  attendance   DriverAttendance[]
+  marketplacePosts MarketplacePost[]
+  directoryEntries DirectoryEntry[]
+  creditNotes  CreditDebitNote[]
+  subscriptionPayments SubscriptionPayment[]
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  code      String
+  city      String
+  manager   String?
+  status    String   @default("Active")
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  users     User[]
+  trips     Trip[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  companyId    String
+  branchId     String?
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(OPERATIONS)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch       Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+}
+
+model Customer {
+  id            String    @id @default(cuid())
+  companyId     String
+  code          String
+  name          String
+  contactPerson String?
+  phone         String?
+  email         String?
+  gstin         String?
+  city          String?
+  outstanding   Decimal   @default(0)
+  createdAt     DateTime  @default(now())
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  trips         Trip[]
+  invoices      Invoice[]
+
+  @@unique([companyId, code])
+  @@index([companyId, name])
+}
+
+model Transporter {
+  id            String   @id @default(cuid())
+  companyId     String
+  code          String
+  name          String
+  contactPerson String?
+  phone         String?
+  city          String?
+  gstin         String?
+  bankName      String?
+  accountLast4  String?
+  ifsc          String?
+  payable       Decimal  @default(0)
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  trips         Trip[]
+
+  @@unique([companyId, code])
+  @@index([companyId, name])
+}
+
+model Vehicle {
+  id            String   @id @default(cuid())
+  companyId     String
+  code          String
+  vehicleNumber String
+  vehicleType   String
+  driverName    String?
+  capacityTons  String?
+  status        String   @default("Available")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, vehicleNumber])
+  @@unique([companyId, code])
+  @@index([companyId])
+}
+
+model Trip {
+  id            String     @id @default(cuid())
+  companyId     String
+  branchId      String?
+  tripNumber    String
+  customerId    String?
+  transporterId String?
+  customerName  String?
+  origin        String
+  destination   String
+  vehicleNumber String?
+  freightAmount Decimal
+  status        TripStatus @default(BOOKED)
+  progress      Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  company       Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch        Branch?    @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  customer      Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  transporter   Transporter? @relation(fields: [transporterId], references: [id], onDelete: SetNull)
+  invoices      Invoice[]
+  payments      Payment[]
+  expenses      Expense[]
+
+  @@unique([companyId, tripNumber])
+  @@index([companyId, status, createdAt])
+}
+
+model Booking {
+  id            String   @id @default(cuid())
+  companyId     String
+  bookingNumber String
+  customer      String
+  origin        String
+  destination   String
+  requestedDate String
+  status        String   @default("Pending")
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, bookingNumber])
+  @@index([companyId])
+}
+
+model Quotation {
+  id            String   @id @default(cuid())
+  companyId     String
+  quoteNumber   String
+  customer      String
+  route         String
+  origin        String?
+  destination   String?
+  vehicleType   String?
+  freightAmount Decimal
+  validUntil    String
+  quoteDate     String?
+  status        String   @default("Sent")
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, quoteNumber])
+  @@index([companyId])
+}
+
+model LoadingSlip {
+  id            String   @id @default(cuid())
+  companyId     String
+  slipNumber    String
+  tripRef       String
+  party         String?
+  vehicleNumber String
+  loadingPoint  String
+  material      String?
+  quantity      String?
+  packages      String?
+  slipDate      String?
+  status        String   @default("Waiting")
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, slipNumber])
+  @@index([companyId])
+}
+
+model Bilty {
+  id           String   @id @default(cuid())
+  companyId    String
+  lrNumber     String
+  tripRef      String?
+  issueDate    String?
+  consignor    String
+  consignee    String
+  origin       String?
+  destination  String?
+  truck        String?
+  transporter  String?
+  goodsDesc    String?
+  packages     String?
+  weight       String?
+  freight      Decimal  @default(0)
+  advance      Decimal  @default(0)
+  paidBy       String   @default("To Pay")
+  driver       String?
+  driverPhone  String?
+  eway         String?
+  invoiceRef   String?
+  remarks      String?
+  billed       Boolean  @default(false)
+  status       String   @default("Issued")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invoiceLinks InvoiceBilty[]
+
+  @@unique([companyId, lrNumber])
+  @@index([companyId, billed, createdAt])
+}
+
+model HiringNote {
+  id            String   @id @default(cuid())
+  companyId     String
+  hiringNumber  String
+  transporter   String
+  vehicleNumber String
+  route         String
+  origin        String?
+  destination   String?
+  freightAmount Decimal
+  advanceAmount Decimal  @default(0)
+  balanceAmount Decimal  @default(0)
+  hiringDate    String?
+  status        String   @default("Confirmed")
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, hiringNumber])
+  @@index([companyId])
+}
+
+model Memo {
+  id         String   @id @default(cuid())
+  companyId  String
+  memoNumber String
+  tripRef    String?
+  forwarder  String
+  lrNumber   String
+  origin     String?
+  destination String?
+  amount     Decimal
+  terms      String?
+  memoDate   String?
+  status     String   @default("Issued")
+  createdAt  DateTime @default(now())
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, memoNumber])
+  @@index([companyId])
+}
+
+model Pod {
+  id            String   @id @default(cuid())
+  companyId     String
+  podNumber     String
+  tripRef       String?
+  lrNumber      String?
+  receiver      String
+  deliveryDate  String
+  receivedBy    String?
+  condition     String?
+  verification  String   @default("Pending")
+  remarks       String?
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, podNumber])
+  @@index([companyId])
+}
+
+model Invoice {
+  id            String   @id @default(cuid())
+  companyId     String
+  customerId    String?
+  tripId        String?
+  invoiceNumber String
+  customerName  String
+  tripRef       String?
+  issueDate     String
+  subtotal      Decimal
+  taxAmount     Decimal  @default(0)
+  total         Decimal
+  received      Decimal  @default(0)
+  status        String   @default("DRAFT")
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer      Customer? @relation(fields: [customerId], references: [id])
+  trip          Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  biltyLinks    InvoiceBilty[]
+
+  @@unique([companyId, invoiceNumber])
+  @@index([companyId])
+}
+
+model InvoiceBilty {
+  id        String  @id @default(cuid())
+  invoiceId String
+  biltyId   String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  bilty     Bilty   @relation(fields: [biltyId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, biltyId])
+}
+
+model Payment {
+  id            String           @id @default(cuid())
+  companyId     String
+  tripId        String?
+  paymentNumber String
+  direction     PaymentDirection
+  docType       String           @default("PAYMENT")
+  partyName     String
+  tripRef       String?
+  lrNumber      String?
+  invoiceRef    String?
+  paymentDate   String?
+  amount        Decimal
+  mode          String
+  status        PaymentStatus    @default(PENDING)
+  reference     String?
+  note          String?
+  createdAt     DateTime         @default(now())
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  trip          Trip?            @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, paymentNumber])
+  @@index([companyId, status, createdAt])
+}
+
+model Expense {
+  id            String   @id @default(cuid())
+  companyId     String
+  tripId        String?
+  voucherNumber String
+  category      String
+  tripRef       String?
+  payee         String
+  amount        Decimal
+  paymentMode   String
+  expenseDate   String
+  remarks       String?
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  trip          Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, voucherNumber])
+  @@index([companyId])
+}
+
+model LedgerEntry {
+  id          String   @id @default(cuid())
+  companyId   String
+  entryNumber String
+  entryDate   String
+  party       String
+  partyType   String   @default("CUSTOMER")
+  reference   String
+  debit       String
+  credit      String
+  balance     String
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, entryNumber])
+  @@index([companyId])
+}
+
+model TrackingDevice {
+  id            String   @id @default(cuid())
+  companyId     String
+  deviceCode    String
+  deviceToken   String   @unique
+  vehicleNumber String
+  driverName    String?
+  driverPhone   String?
+  tripRef       String?
+  source        String   @default("SIM") // SIM | MOBILE | GPS_TRACKER
+  consentStatus String   @default("NONE") // NONE | SENT | APPROVED | REVOKED
+  consentToken  String?  @unique
+  consentSentAt DateTime?
+  consentApprovedAt DateTime?
+  latitude      Float?
+  longitude     Float?
+  speedKmph     Float?
+  heading       Float?
+  accuracyM     Float?
+  lastUpdate    String?
+  location      String?
+  status        String   @default("OFFLINE")
+  lastSeenAt    DateTime?
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  pings         TrackingPing[]
+
+  @@unique([companyId, deviceCode])
+  @@index([companyId])
+  @@index([deviceToken])
+  @@index([consentToken])
+  @@index([driverPhone])
+}
+
+model TrackingPing {
+  id         String   @id @default(cuid())
+  deviceId   String
+  latitude   Float
+  longitude  Float
+  speedKmph  Float?
+  heading    Float?
+  accuracyM  Float?
+  recordedAt DateTime @default(now())
+  device     TrackingDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, recordedAt])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  companyId   String
+  reportCode  String
+  name        String
+  description String
+  period      String
+  action      String   @default("View")
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, reportCode])
+  @@index([companyId])
+}
+
+model DriverAttendance {
+  id           String   @id @default(cuid())
+  companyId    String
+  recordNumber String
+  attendanceDate String
+  driverName   String
+  vehicleNumber String?
+  status       String
+  dailyRate    Decimal  @default(0)
+  remarks      String?
+  createdAt    DateTime @default(now())
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, recordNumber])
+  @@index([companyId, attendanceDate])
+}
+
+model MarketplacePost {
+  id          String   @id @default(cuid())
+  companyId   String
+  postNumber  String
+  postType    String
+  origin      String
+  destination String
+  vehicleType String?
+  material    String?
+  rate        Decimal  @default(0)
+  contactName String?
+  contactPhone String?
+  notes       String?
+  status      String   @default("Open")
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bids        MarketplaceBid[]
+
+  @@unique([companyId, postNumber])
+  @@index([companyId, postType, createdAt])
+}
+
+model MarketplaceBid {
+  id        String   @id @default(cuid())
+  companyId String
+  postId    String
+  bidderName String
+  amount    Decimal
+  note      String?
+  status    String   @default("Pending")
+  createdAt DateTime @default(now())
+  post      MarketplacePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, postId, createdAt])
+}
+
+model DirectoryEntry {
+  id        String   @id @default(cuid())
+  companyId String
+  entryCode String
+  name      String
+  entryType String
+  city      String?
+  state     String?
+  phone     String?
+  routes    String?
+  notes     String?
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, entryCode])
+  @@index([companyId, entryType, name])
+}
+
+model CreditDebitNote {
+  id          String   @id @default(cuid())
+  companyId   String
+  noteNumber  String
+  noteType    String
+  partyName   String
+  amount      Decimal
+  reason      String?
+  reference   String?
+  noteDate    String?
+  status      String   @default("Issued")
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, noteNumber])
+  @@index([companyId, noteType, createdAt])
+}
+
+model SubscriptionPayment {
+  id                String   @id @default(cuid())
+  companyId         String
+  planId            String
+  planLabel         String
+  planDays          Int
+  amountPaise       Int
+  currency          String   @default("INR")
+  status            String   @default("CREATED")
+  provider          String   @default("razorpay")
+  razorpayOrderId   String?  @unique
+  razorpayPaymentId String?
+  razorpaySignature String?
+  paidAt            DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status, createdAt])
+}
