@@ -1,29 +1,29 @@
 @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap');
 
-/* ── TransWeb marketing system ── */
+/* ── TransWeb marketing system (Live theme-aware via :root[data-theme]) ── */
 .tw-mkt,
 .tw-auth {
-  --tw-navy: #08111f;
-  --tw-navy-2: #122033;
-  --tw-ink: #101826;
-  --tw-muted: #5a6a80;
-  --tw-line: #e0e7f0;
-  --tw-paper: #eef2f7;
+  --tw-navy: var(--tw-rail, #0d1c18);
+  --tw-navy-2: var(--tw-rail-elevated, #142823);
+  --tw-ink: var(--tw-ink, #111d1a);
+  --tw-muted: var(--tw-muted, #556660);
+  --tw-line: var(--tw-border, #e2e6df);
+  --tw-paper: var(--tw-bg, #f6f7f4);
   --tw-white: #ffffff;
-  --tw-red: #dc2f2c;
-  --tw-red-dark: #b82422;
-  --tw-steel: #7a8da6;
-  --tw-good: #1a8f63;
-  --tw-font: 'Figtree', sans-serif;
-  --tw-display: 'Syne', sans-serif;
+  --tw-red: var(--tw-primary, #0f6b56);
+  --tw-red-dark: var(--tw-primary-hover, #0a5241);
+  --tw-steel: var(--tw-subtle, #6b7d77);
+  --tw-good: #059669;
+  --tw-font: 'Inter', 'Figtree', sans-serif;
+  --tw-display: 'Plus Jakarta Sans', 'Syne', sans-serif;
   font-family: var(--tw-font);
   color: var(--tw-ink);
 }
 .tw-mkt {
   min-height: 100vh;
   background:
-    radial-gradient(900px 420px at 100% -10%, rgba(220, 47, 44, 0.06), transparent 55%),
-    linear-gradient(180deg, #f3f6fa 0%, #eef2f7 40%, #f7f9fc 100%);
+    radial-gradient(900px 420px at 100% -10%, rgba(16, 185, 129, 0.08), transparent 55%),
+    linear-gradient(180deg, #f6f7f4 0%, #eff3ee 40%, #f8faf8 100%);
   padding-bottom: 0;
 }
 
@@ -57,8 +57,8 @@
   display: grid;
   place-items: center;
   color: #fff;
-  background: linear-gradient(145deg, #e85a57, #c42825);
-  box-shadow: 0 8px 18px rgba(224, 49, 46, 0.28);
+  background: linear-gradient(135deg, var(--tw-primary), var(--tw-sky));
+  box-shadow: 0 8px 18px var(--tw-primary-ring);
 }
 .tw-logo b {
   font: 800 18px/1 var(--tw-display);
@@ -183,7 +183,10 @@
   color: #fff;
   overflow: hidden;
   background:
-    linear-gradient(115deg, #060b14 0%, #0c1626 42%, #132238 72%, #1a1a22 100%);
+    radial-gradient(880px 520px at 84% 22%, color-mix(in srgb, var(--tw-primary) 42%, transparent), transparent 62%),
+    radial-gradient(640px 420px at 18% 84%, color-mix(in srgb, var(--tw-sky) 18%, transparent), transparent 62%),
+    linear-gradient(128deg, var(--tw-rail) 0%, var(--tw-rail-elevated) 55%, var(--tw-rail) 100%);
+  transition: background 0.25s ease;
 }
 .tw-mkt .tw-hero-compact { min-height: auto; }
 .tw-hero-atmosphere {
@@ -201,7 +204,7 @@
   right: -12%;
   top: -28%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(220, 47, 44, 0.28) 0%, transparent 68%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--tw-primary) 45%, transparent) 0%, color-mix(in srgb, var(--tw-sky) 16%, transparent) 42%, transparent 72%);
   animation: twOrb 10s ease-in-out infinite;
 }
 .tw-hero-road {
@@ -210,7 +213,7 @@
   right: -5%;
   bottom: 22%;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(220, 47, 44, 0.65), rgba(255,255,255,0.2), transparent);
+  background: linear-gradient(90deg, transparent, var(--tw-sky), rgba(255, 255, 255, 0.3), transparent);
   transform: rotate(-4deg);
   animation: twRoad 7s ease-in-out infinite;
 }
@@ -452,7 +455,7 @@
   height: 100%;
   width: 68%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #e0312e, #ff7a76);
+  background: linear-gradient(90deg, #0f6b56, #34d399);
   animation: twBar 3.2s ease-in-out infinite;
 }
 @keyframes twBar {
@@ -989,17 +992,18 @@
   gap: 10px;
 }
 
-/* Auth */
+/* Auth — 100% live theme-aware (Emerald / Violet / Copper) */
 .tw-auth {
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 24px;
   background:
-    radial-gradient(800px 400px at 10% 0%, rgba(224, 49, 46, 0.16), transparent 55%),
-    radial-gradient(700px 360px at 100% 20%, rgba(70, 120, 190, 0.14), transparent 50%),
-    linear-gradient(160deg, #0b1628, #152338 55%, #0f1a2c);
+    radial-gradient(760px 440px at 14% 10%, var(--tw-primary-ring), transparent 60%),
+    radial-gradient(640px 380px at 90% 85%, color-mix(in srgb, var(--tw-sky) 22%, transparent), transparent 60%),
+    linear-gradient(155deg, var(--tw-rail) 0%, var(--tw-rail-elevated) 55%, var(--tw-rail) 100%);
   font-family: var(--tw-font);
+  transition: background 0.25s ease;
 }
 .tw-auth-wrap {
   width: min(980px, 100%);
@@ -1009,17 +1013,22 @@
   border-radius: 20px;
   overflow: hidden;
   background: #fff;
-  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.38);
 }
 .tw-auth-brand {
   padding: 36px 32px;
   background:
-    radial-gradient(400px 220px at 0% 0%, rgba(224, 49, 46, 0.28), transparent 60%),
-    linear-gradient(165deg, #0b1628, #1a2d4a);
+    radial-gradient(460px 300px at 0% 0%, color-mix(in srgb, var(--tw-primary) 55%, transparent), transparent 65%),
+    radial-gradient(360px 260px at 100% 100%, color-mix(in srgb, var(--tw-sky) 28%, transparent), transparent 65%),
+    linear-gradient(165deg, var(--tw-rail), var(--tw-rail-elevated));
   color: #fff;
   display: grid;
   align-content: space-between;
   gap: 28px;
+  transition: background 0.25s ease;
+}
+.tw-auth-brand .tw-logo b span {
+  color: var(--tw-sky) !important;
 }
 .tw-auth-brand h1 {
   margin: 12px 0 10px;
@@ -1054,13 +1063,13 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #ff6b67;
+  background: var(--tw-sky);
 }
 .tw-auth-kicker {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: rgba(255, 180, 176, 0.9);
+  color: var(--tw-sky);
 }
 .tw-auth-back {
   color: rgba(255, 255, 255, 0.7);
@@ -1096,7 +1105,7 @@
 }
 .tw-auth-tabs button.active {
   background: #fff;
-  color: var(--tw-navy);
+  color: var(--tw-primary);
   box-shadow: 0 4px 12px rgba(15, 30, 50, 0.08);
 }
 .tw-auth-panel h1 {
@@ -1128,8 +1137,8 @@
 }
 .tw-auth-panel input:focus {
   outline: none;
-  border-color: #f0a3a1 !important;
-  box-shadow: 0 0 0 3px rgba(224, 49, 46, 0.12);
+  border-color: var(--tw-primary) !important;
+  box-shadow: 0 0 0 3px var(--tw-primary-ring);
 }
 .tw-auth-submit {
   width: 100%;
@@ -1138,7 +1147,7 @@
   padding: 12px 16px;
   border-radius: 11px;
   border: 0;
-  background: #e0312e !important;
+  background: linear-gradient(135deg, var(--tw-primary), var(--tw-primary-hover)) !important;
   color: #fff !important;
   font-family: var(--tw-font), Manrope, sans-serif;
   font-size: 14px;
@@ -1148,9 +1157,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 18px rgba(224, 49, 46, 0.25);
+  box-shadow: 0 10px 22px var(--tw-primary-ring);
+  transition: filter 0.15s ease, transform 0.15s ease;
 }
-.tw-auth-submit:hover { background: #c42825 !important; }
+.tw-auth-submit:hover {
+  background: var(--tw-primary-hover) !important;
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
 .tw-auth-submit:disabled { opacity: 0.65; cursor: not-allowed; }
 .tw-auth-panel .btn-outline {
   width: auto;
@@ -1365,5 +1379,633 @@
     animation: none !important;
     transition: none !important;
     transform: none !important;
+  }
+}
+
+/* Live WebGL 3D Hero Diorama */
+.tw-hero3d-stage {
+  position: relative;
+  width: 100%;
+  min-height: 390px;
+  height: clamp(360px, 44vw, 480px);
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, rgba(14, 165, 233, 0.16), transparent 62%);
+}
+
+.tw-hero3d-caption {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(8, 17, 31, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  backdrop-filter: blur(10px);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.tw-hero3d-caption i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+}
+
+/* ==========================================================================
+   FLAGSHIP AUTH v2 (Login & Create Company — 100% Live Theme-Aware)
+   ========================================================================== */
+.tw-auth-v2 {
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 3vw, 32px);
+  font-family: var(--tw-font-sans, 'Inter', system-ui, sans-serif);
+  background: var(--tw-rail);
+  overflow: hidden;
+  transition: background 0.25s ease;
+}
+
+.tw-auth-v2-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tw-auth-v2-bg .orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.55;
+  transition: background 0.25s ease;
+}
+
+.tw-auth-v2-bg .orb.a {
+  width: 520px;
+  height: 520px;
+  top: -160px;
+  left: -120px;
+  background: var(--tw-primary);
+}
+
+.tw-auth-v2-bg .orb.b {
+  width: 440px;
+  height: 440px;
+  bottom: -140px;
+  right: -100px;
+  background: var(--tw-sky);
+  opacity: 0.35;
+}
+
+.tw-auth-v2-bg .grid-pattern {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+
+.tw-auth-v2-shell {
+  position: relative;
+  z-index: 2;
+  width: min(1080px, 100%);
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 36px 90px rgba(0, 0, 0, 0.45);
+}
+
+.tw-auth-v2-brand {
+  padding: 36px 38px;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  background:
+    radial-gradient(460px 320px at 0% 0%, color-mix(in srgb, var(--tw-primary) 48%, transparent), transparent 65%),
+    radial-gradient(360px 260px at 100% 100%, color-mix(in srgb, var(--tw-sky) 24%, transparent), transparent 65%),
+    linear-gradient(160deg, var(--tw-rail) 0%, var(--tw-rail-elevated) 100%);
+  transition: background 0.25s ease;
+}
+
+.tw-auth-v2-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tw-auth-v2-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: #fff;
+}
+
+.tw-auth-v2-logo .mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--tw-primary), var(--tw-sky));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+.tw-auth-v2-logo b {
+  font: 800 22px/1 var(--tw-font-display, 'Plus Jakarta Sans', sans-serif);
+  letter-spacing: -0.04em;
+}
+
+.tw-auth-v2-logo b span {
+  color: var(--tw-sky);
+}
+
+.tw-auth-v2-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  text-decoration: none;
+}
+
+.tw-auth-v2-home:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tw-auth-v2-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--tw-sky);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.tw-auth-v2-hero h1 {
+  margin: 14px 0 10px;
+  font: 800 clamp(26px, 2.8vw, 34px)/1.12 var(--tw-font-display, 'Plus Jakarta Sans', sans-serif);
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.tw-auth-v2-hero p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(226, 232, 240, 0.8);
+  max-width: 44ch;
+}
+
+.tw-auth-v2-features {
+  margin-top: 22px;
+  display: grid;
+  gap: 12px;
+}
+
+.tw-auth-v2-features > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tw-auth-v2-features span {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tw-sky) 20%, transparent);
+  color: var(--tw-sky);
+  flex: none;
+}
+
+.tw-auth-v2-features b {
+  display: block;
+  font-size: 13px;
+  color: #ffffff;
+}
+
+.tw-auth-v2-features small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.tw-auth-v2-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tw-auth-v2-stats b {
+  display: block;
+  font: 800 22px/1 var(--tw-font-display, 'Plus Jakarta Sans', sans-serif);
+  color: var(--tw-sky);
+}
+
+.tw-auth-v2-stats small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: rgba(226, 232, 240, 0.68);
+}
+
+/* Right Form Column */
+.tw-auth-v2-formwrap {
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px 34px;
+}
+
+.tw-auth-v2-form {
+  width: 100%;
+  display: grid;
+  gap: 16px;
+}
+
+.tw-auth-v2-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--tw-surface-subtle, #f3f5f1);
+  border: 1px solid var(--tw-border, #e2e8f0);
+}
+
+.tw-auth-v2-tabs button {
+  height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tw-muted, #64748b);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tw-auth-v2-tabs button.active {
+  background: #ffffff;
+  color: var(--tw-primary);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.tw-auth-v2-head h2 {
+  margin: 0;
+  font: 800 25px/1.15 var(--tw-font-display, 'Plus Jakarta Sans', sans-serif);
+  letter-spacing: -0.025em;
+  color: var(--tw-ink);
+}
+
+.tw-auth-v2-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--tw-muted);
+}
+
+.tw-auth-v2-fields {
+  display: grid;
+  gap: 13px;
+}
+
+.tw-auth-v2-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px 12px;
+}
+
+.tw-auth-v2-grid .full {
+  grid-column: 1 / -1;
+}
+
+.tw-auth-v2-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tw-ink-2);
+}
+
+.tw-auth-v2-form input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--tw-border-strong, #cbd5e1);
+  background: #ffffff;
+  color: var(--tw-ink);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tw-auth-v2-form input:focus {
+  border-color: var(--tw-primary);
+  box-shadow: 0 0 0 3px var(--tw-primary-ring);
+}
+
+.tw-pass-wrap {
+  position: relative;
+}
+
+.tw-pass-wrap input {
+  padding-right: 40px;
+}
+
+.tw-pass-eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--tw-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.tw-pass-eye:hover {
+  background: var(--tw-surface-hover);
+  color: var(--tw-ink);
+}
+
+.tw-auth-demo-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--tw-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--tw-primary) 26%, transparent);
+}
+
+.tw-auth-demo-strip small {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tw-primary);
+}
+
+.tw-auth-demo-strip code {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tw-ink);
+}
+
+.btn-fill-demo {
+  border: 1px solid var(--tw-primary);
+  background: #ffffff;
+  color: var(--tw-primary);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-fill-demo:hover {
+  background: var(--tw-primary);
+  color: #ffffff;
+}
+
+/* Compact Logo Upload Row */
+.tw-auth-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--tw-border-strong);
+  border-radius: 11px;
+  background: var(--tw-surface-subtle);
+}
+
+.tw-auth-logo-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid var(--tw-border);
+  display: grid;
+  place-items: center;
+  color: var(--tw-subtle);
+  overflow: hidden;
+  flex: none;
+}
+
+.tw-auth-logo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tw-auth-upload-btn {
+  display: inline-block !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: var(--tw-primary) !important;
+  cursor: pointer;
+}
+
+.tw-auth-logo-row small {
+  display: block;
+  font-size: 11px;
+  color: var(--tw-muted);
+}
+
+.tw-auth-rm-btn {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: #dc2626;
+  cursor: pointer;
+}
+
+/* Live Theme Swatches */
+.tw-auth-v2-themes {
+  padding-top: 4px;
+}
+
+.tw-auth-v2-themes-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--tw-ink-2);
+}
+
+.tw-auth-v2-themes-head small {
+  font-weight: 500;
+  color: var(--tw-subtle);
+}
+
+.tw-auth-v2-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tw-auth-swatch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--tw-border-strong);
+  background: #ffffff;
+  cursor: pointer;
+  color: var(--tw-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tw-auth-swatch .dots {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tw-auth-swatch .dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  margin-left: -4px;
+}
+
+.tw-auth-swatch .dots i:first-child {
+  margin-left: 0;
+}
+
+.tw-auth-swatch .chk {
+  margin-left: auto;
+  color: var(--tw-primary);
+}
+
+.tw-auth-swatch.active {
+  border-color: var(--tw-primary);
+  background: var(--tw-primary-soft);
+  color: var(--tw-primary);
+  box-shadow: 0 0 0 2px var(--tw-primary-ring);
+}
+
+.tw-auth-v2-error {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.tw-auth-v2-submit {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--tw-primary), var(--tw-primary-hover));
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px var(--tw-primary-ring);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.tw-auth-v2-submit:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.tw-auth-v2-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.tw-auth-v2-switch {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--tw-muted);
+}
+
+.tw-auth-v2-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--tw-primary);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.tw-auth-v2-switch button:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .tw-auth-v2-shell {
+    grid-template-columns: 1fr;
+  }
+  .tw-auth-v2-brand {
+    padding: 26px 24px;
+  }
+  .tw-auth-v2-formwrap {
+    padding: 24px 20px;
+  }
+  .tw-auth-v2-grid,
+  .tw-auth-v2-swatches {
+    grid-template-columns: 1fr;
   }
 }

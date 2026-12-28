@@ -1,24 +1,9 @@
-# Free one-URL host: website + API together on Render
-# https://dashboard.render.com → New → Blueprint → connect this repo
 services:
-  - type: web
-    name: transweb
-    runtime: node
-    plan: free
-    region: singapore
-    buildCommand: npm install && npm run db:generate && npm run build
-    startCommand: npm run start:prod
-    healthCheckPath: /api/health
-    envVars:
-      - key: NODE_VERSION
-        value: "22"
-      - key: DATABASE_URL
-        value: file:./dev.db
-      - key: WEB_ORIGIN
-        value: "*"
-      - key: JWT_ACCESS_SECRET
-        generateValue: true
-      - key: EWAY_BILL_PROVIDER
-        value: mock
-      - key: SIM_TRACKING_PROVIDER
-        value: mock
+  - type: static
+    name: transweb-demo
+    buildCommand: npm install && npm run build:web
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

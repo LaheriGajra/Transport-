@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, ExternalLink, MapPin, Navigation, Phone, RefreshCw, Square, Truck } from 'lucide-react'
+import { Copy, ExternalLink, Map, MapPin, Navigation, Phone, RefreshCw, Square, Truck } from 'lucide-react'
 import NumericInput from '../components/NumericInput'
+import HighwayChase3D from '../components/three/HighwayChase3D'
+import {
+  HUB_BY_ID,
+  createInitialFleet,
+  createLiveTruckFromInput,
+  type LiveTruck
+} from '../lib/liveFleet'
 import {
   fetchMapTileConfig,
   fetchTrackingDevices,
@@ -220,9 +227,32 @@ function TruckTrackStage({
   )
 }
 
-export default function TrackingPage() {
+export default function TrackingPage({
+  fleet,
+  selectedTruckId,
+  onSelectTruck,
+  onTrackVehicle
+}: {
+  fleet?: LiveTruck[]
+  selectedTruckId?: string | null
+  onSelectTruck?: (id: string) => void
+  onTrackVehicle?: (truck: LiveTruck) => void
+} = {}) {
   const [devices, setDevices] = useState<TrackingDevice[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<'3d' | 'split' | 'map'>('3d')
+  const [fallbackFleet] = useState<LiveTruck[]>(() => createInitialFleet())
+  const activeFleet = fleet && fleet.length ? fleet : fallbackFleet
+  const [localTruckId, setLocalTruckId] = useState<string>(activeFleet[0]?.id ?? '')
+  const activeTruckId = selectedTruckId ?? localTruckId
+  const activeTruck = useMemo(
+    () => activeFleet.find((t) => t.id === activeTruckId) ?? activeFleet[0],
+    [activeFleet, activeTruckId]
+  )
+  const selectTruck = (id: string) => {
+    setLocalTruckId(id)
+    onSelectTruck?.(id)
+  }
   const [error, setError] = useState('')
   const [hint, setHint] = useState('')
   const [saving, setSaving] = useState(false)
@@ -356,7 +386,7 @@ export default function TrackingPage() {
     return () => {
       cancelled = true
     }
-  }, [devices, selected])
+  }, [devices, selected, viewMode])
 
   useEffect(() => () => {
     mapObj.current?.remove()
@@ -384,8 +414,18 @@ export default function TrackingPage() {
       const created = result.data
       setDevices((old) => [created, ...old.filter((d) => d.id !== created.id)])
       setSelectedId(created.id)
+      const spawned = createLiveTruckFromInput({
+        vehicleNumber: form.vehicleNumber,
+        driverName: form.driverName || undefined,
+        driverPhone: form.driverPhone,
+        tripRef: form.tripRef || undefined,
+        originCity: 'ahmedabad',
+        destinationCity: 'mumbai'
+      })
+      onTrackVehicle?.(spawned)
+      selectTruck(spawned.id)
       setForm({ vehicleNumber: '', driverPhone: '', driverName: '', tripRef: '' })
-      setHint(result.message || 'Send the WhatsApp / GPS link. Live truck animates when GPS is on.')
+      setHint(result.message || 'Live 3D highway tracking active — send the GPS link to switch to phone coordinates.')
       setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start tracking')
@@ -455,78 +495,98 @@ export default function TrackingPage() {
       {error && <div className="olr-sim-error">{error}</div>}
       {hint && !error && <div className="olr-sim-hint">{hint}</div>}
 
-      {devices.length > 0 && (
+      {activeFleet.length > 0 && (
         <div className="olr-sim-chips">
-          {devices.map((d) => (
+          {activeFleet.map((t) => (
             <button
               type="button"
-              key={d.id}
-              className={`olr-sim-chip ${selected?.id === d.id ? 'active' : ''}`}
-              onClick={() => setSelectedId(d.id)}
+              key={t.id}
+              className={`olr-sim-chip ${activeTruck?.id === t.id ? 'active' : ''}`}
+              onClick={() => selectTruck(t.id)}
             >
               <Truck size={13} />
-              {d.vehicleNumber}
-              <i className={isLiveTracking(d) ? 'on' : ''} />
+              {t.vehicleNumber}
+              <i className={t.speedKmph > 0 ? 'on' : ''} />
             </button>
           ))}
+          <div className="tw3d-mode-toggle">
+            <button type="button" className={viewMode === '3d' ? 'on' : ''} onClick={() => setViewMode('3d')}>
+              <Truck size={13} /> 3D Highway
+            </button>
+            <button type="button" className={viewMode === 'split' ? 'on' : ''} onClick={() => setViewMode('split')}>
+              Split Live
+            </button>
+            <button type="button" className={viewMode === 'map' ? 'on' : ''} onClick={() => setViewMode('map')}>
+              <Map size={13} /> 2D GPS Map
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="olr-sim-map-stage olr-sim-truck-first">
-        <TruckTrackStage device={selected} progress={progress} live={live} driving={driving} />
+      <div className={`olr-sim-map-stage olr-sim-truck-first view-${viewMode}`}>
+        {viewMode !== 'map' && activeTruck ? (
+          <HighwayChase3D
+            truck={activeTruck}
+            height={viewMode === '3d' ? 470 : 380}
+            isMoving={activeTruck.speedKmph > 0}
+          />
+        ) : (
+          <TruckTrackStage device={selected} progress={progress} live={live} driving={driving} />
+        )}
 
-        <div className="olr-live-map-wrap">
+        <div className="olr-live-map-wrap" style={{ display: viewMode === '3d' ? 'none' : undefined }}>
           <div ref={mapRef} className="olr-sim-map-inline olr-live-map" />
           {selected && !hasMapPoint(selected) && (
             <div className="olr-sim-empty olr-sim-empty-inline">
               {selected.status === 'WAITING_CONSENT' || selected.status === 'LOCATING'
                 ? 'Waiting for driver GPS — send the link below'
-                : 'No GPS fix yet'}
+                : 'Showing live 3D simulation until phone GPS connects'}
             </div>
           )}
         </div>
 
-        {selected && (
+        {activeTruck && (
           <div className="olr-sim-sheet olr-sim-sheet-compact">
             <div className="olr-sim-sheet-handle" />
             <div className="olr-sim-sheet-head">
               <div>
-                <b>{selected.vehicleNumber}</b>
-                <small>{selected.driverName || 'Driver'} · +91 {selected.driverPhone || '—'}</small>
+                <b>{selected?.vehicleNumber ?? activeTruck.vehicleNumber}</b>
+                <small>
+                  {selected?.driverName ?? activeTruck.driverName} · +91 {selected?.driverPhone ?? activeTruck.driverPhone}
+                </small>
               </div>
-              <span className={`status ${statusClass(selected.status)}`}>
-                {driving ? 'Moving' : statusLabel(selected.status)}
+              <span className={`status ${selected ? statusClass(selected.status) : 'in-transit'}`}>
+                {selected ? (driving ? 'Moving' : statusLabel(selected.status)) : `${activeTruck.speedKmph} km/h · Live`}
               </span>
             </div>
             <div className="olr-sim-sheet-rows">
               <div>
                 <MapPin size={14} />
                 <div>
-                  <small>Place</small>
-                  <b>{locationText(selected)}</b>
-                  {coordsText(selected) && locationText(selected) !== coordsText(selected) && (
-                    <small style={{ textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>
-                      {coordsText(selected)}
-                    </small>
-                  )}
+                  <small>Route & Location</small>
+                  <b>
+                    {HUB_BY_ID[activeTruck.originId]?.name} → {HUB_BY_ID[activeTruck.destinationId]?.name} (near {activeTruck.nearestHub})
+                  </b>
+                  <small style={{ textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>
+                    {activeTruck.currentLat.toFixed(5)}, {activeTruck.currentLng.toFixed(5)}
+                  </small>
                 </div>
               </div>
-              {hasMapPoint(selected) && (
+              <div>
+                <Navigation size={14} />
                 <div>
-                  <Navigation size={14} />
-                  <div>
-                    <small>Speed / heading</small>
-                    <b>
-                      {selected.speedKmph != null ? `${selected.speedKmph.toFixed(0)} km/h` : '—'}
-                      {selected.heading != null ? ` · ${Math.round(selected.heading)}°` : ''}
-                    </b>
-                  </div>
+                  <small>Speed / heading / ETA</small>
+                  <b>
+                    {activeTruck.speedKmph} km/h · {Math.round(activeTruck.headingDeg)}° · {Math.round(activeTruck.progress * 100)}% complete
+                  </b>
                 </div>
-              )}
+              </div>
             </div>
-            <div className="olr-sim-sheet-meta">Updated {selected.lastUpdate || '—'}</div>
+            <div className="olr-sim-sheet-meta">
+              {selected ? `Updated ${selected.lastUpdate || 'live now'}` : `LR ${activeTruck.lrNumber} · ${activeTruck.customer}`}
+            </div>
 
-            {(selected.status === 'WAITING_CONSENT' || selected.status === 'LOCATING') && (
+            {selected && (selected.status === 'WAITING_CONSENT' || selected.status === 'LOCATING') && (
               <div className="olr-sim-wait">
                 1) Send WhatsApp / copy the GPS link<br />
                 2) Driver opens link → Allow location → keep page open<br />
@@ -534,6 +594,7 @@ export default function TrackingPage() {
               </div>
             )}
 
+            {selected && (
             <div className="olr-sim-sheet-actions">
               {selected.whatsappLink && selected.consentStatus !== 'REVOKED' && (
                 <a className="olr-sim-primary" href={selected.whatsappLink} target="_blank" rel="noreferrer">
@@ -559,6 +620,7 @@ export default function TrackingPage() {
                 </button>
               )}
             </div>
+            )}
           </div>
         )}
       </div>

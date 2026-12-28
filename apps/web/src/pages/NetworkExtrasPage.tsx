@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { IdCard } from 'lucide-react'
+import { IdCard, Share2 } from 'lucide-react'
 import {
   createCreditNote, fetchCreditNotes, fetchLetterhead, type AuthUser
 } from '../api'
@@ -61,9 +61,24 @@ export default function NetworkExtrasPage({ user, initialTab = 'visiting' }: { u
       {tab === 'visiting' && letterhead && (
         <section className="panel">
           <div className="panel-head"><div><h2>Digital visiting card</h2><p>Share your company card with parties and brokers.</p></div>
-            <button className="btn btn-primary" onClick={() => window.print()}><IdCard size={16} /> Print / Save</button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  const msg =
+                    `*${letterhead.name}*\n${user.name} (${user.role.replaceAll('_', ' ')})\n` +
+                    `Ph: ${letterhead.phone || '—'} | Email: ${letterhead.email}\n` +
+                    `GSTIN: ${letterhead.gstin || '—'}\n${letterhead.address || ''}`
+                  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer')
+                }}
+              >
+                <Share2 size={15} /> Share WhatsApp
+              </button>
+              <button className="btn btn-primary" onClick={() => window.print()}><IdCard size={16} /> Print / Save</button>
+            </div>
           </div>
-          <div className="visiting-card print-sheet">
+          <div className="visiting-card print-sheet" style={{ background: 'linear-gradient(135deg, var(--tw-rail) 0%, var(--tw-primary) 100%)', borderRadius: 16, maxWidth: 480, margin: '20px auto' }}>
             {letterhead.logoUrl && <img className="vc-logo" src={letterhead.logoUrl} alt="" />}
             <div className="vc-brand">{letterhead.productName}</div>
             <h2>{letterhead.name}</h2>

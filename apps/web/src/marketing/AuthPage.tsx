@@ -1,8 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Truck } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  FileText,
+  Globe,
+  ImagePlus,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Truck
+} from 'lucide-react'
 import { login, registerCompany, type AuthUser } from '../api'
 import NumericInput from '../components/NumericInput'
+import { THEME_OPTIONS, getThemeForUser, setThemeForUser, type AppThemeId } from '../lib/theme'
 import { validateRegistration } from '../lib/validation'
 import './marketing.css'
 
@@ -13,12 +27,14 @@ export default function AuthPage({ onSuccess }: { onSuccess: (user: AuthUser) =>
   const [tab, setTab] = useState<'login' | 'register'>(initialTab)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
   const [confirmPassword, setConfirmPassword] = useState('')
   const [companyName, setCompanyName] = useState('')
   const [adminName, setAdminName] = useState('')
   const [phone, setPhone] = useState('')
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [selectedTheme, setSelectedTheme] = useState<AppThemeId>(() => getThemeForUser())
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
 
@@ -26,11 +42,22 @@ export default function AuthPage({ onSuccess }: { onSuccess: (user: AuthUser) =>
     setTab(location.pathname.includes('register') ? 'register' : 'login')
   }, [location.pathname])
 
+  const pickTheme = (next: AppThemeId) => {
+    setSelectedTheme(next)
+    setThemeForUser(next, email || null)
+  }
+
   const switchTab = (next: 'login' | 'register') => {
     setTab(next)
     setError('')
     setFieldErrors({})
     navigate(next === 'login' ? '/login' : '/register', { replace: true })
+  }
+
+  const fillDemo = () => {
+    setEmail('demo@onevision.in')
+    setPassword('Demo@123')
+    setError('')
   }
 
   const onSubmit = async (e: FormEvent) => {
@@ -44,11 +71,11 @@ export default function AuthPage({ onSuccess }: { onSuccess: (user: AuthUser) =>
           setError('Enter your work email and password.')
           return
         }
-        onSuccess(await login(email.trim(), password))
-        {
-          const plan = new URLSearchParams(location.search).get('plan')
-          navigate(plan ? `/settings?pay=${encodeURIComponent(plan)}` : '/', { replace: true })
-        }
+        const loggedIn = await login(email.trim(), password)
+        setThemeForUser(selectedTheme, loggedIn.email)
+        onSuccess(loggedIn)
+        const plan = new URLSearchParams(location.search).get('plan')
+        navigate(plan ? `/settings?pay=${encodeURIComponent(plan)}` : '/', { replace: true })
         return
       }
 
@@ -58,18 +85,18 @@ export default function AuthPage({ onSuccess }: { onSuccess: (user: AuthUser) =>
         setError(Object.values(errors)[0] || 'Please fix the highlighted fields.')
         return
       }
-      onSuccess(await registerCompany({
+      const registered = await registerCompany({
         companyName: companyName.trim(),
         adminName: adminName.trim(),
         email: email.trim(),
         password,
         phone,
         logoUrl
-      }))
-      {
-        const plan = new URLSearchParams(location.search).get('plan')
-        navigate(plan ? `/settings?pay=${encodeURIComponent(plan)}` : '/', { replace: true })
-      }
+      })
+      setThemeForUser(selectedTheme, registered.email)
+      onSuccess(registered)
+      const plan = new URLSearchParams(location.search).get('plan')
+      navigate(plan ? `/settings?pay=${encodeURIComponent(plan)}` : '/', { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed')
     } finally {
@@ -89,90 +116,269 @@ export default function AuthPage({ onSuccess }: { onSuccess: (user: AuthUser) =>
   }
 
   return (
-    <div className="tw-auth">
-      <div className="tw-auth-wrap">
-        <section className="tw-auth-brand">
-          <div>
-            <div className="tw-logo" style={{ color: '#fff' }}>
-              <span className="tw-logo-mark"><Truck size={16} /></span>
-              <b style={{ color: '#fff' }}>TRANS<span>WEB</span></b>
+    <div className="tw-auth-v2">
+      <div className="tw-auth-v2-bg" aria-hidden>
+        <span className="orb a" />
+        <span className="orb b" />
+        <div className="grid-pattern" />
+      </div>
+
+      <div className="tw-auth-v2-shell">
+        {/* Left Luxury Brand Showcase Panel */}
+        <aside className="tw-auth-v2-brand">
+          <div className="tw-auth-v2-top">
+            <Link to="/" className="tw-auth-v2-logo">
+              <span className="mark"><Truck size={18} /></span>
+              <b>Trans<span>Web</span></b>
+            </Link>
+            <Link to="/" className="tw-auth-v2-home">
+              <ArrowLeft size={14} /> Back to Home
+            </Link>
+          </div>
+
+          <div className="tw-auth-v2-hero">
+            <span className="tw-auth-v2-pill"><Sparkles size={12} /> 3D TRANSPORT OPERATING SYSTEM</span>
+            <h1>Run your entire transport desk from one live workspace.</h1>
+            <p>
+              From multi-format Bilties and Gate Slips to GST invoicing, Party Khata, Digital POD signatures, and real-time 3D India fleet tracking.
+            </p>
+
+            <div className="tw-auth-v2-features">
+              <div>
+                <span><FileText size={16} /></span>
+                <div><b>5 Legal Bilty Formats</b><small>FTL, Part Load, Corporate GST, Reefer &amp; EXIM Container</small></div>
+              </div>
+              <div>
+                <span><Globe size={16} /></span>
+                <div><b>Live 3D Command Tower</b><small>Track India highway corridors &amp; inspect 3D trucks</small></div>
+              </div>
+              <div>
+                <span><ShieldCheck size={16} /></span>
+                <div><b>GST, TDS &amp; Trip P&amp;L</b><small>RCM 5% / FC 12%, TDS 194C, running khata &amp; backups</small></div>
+              </div>
             </div>
-            <div className="tw-auth-kicker" style={{ marginTop: 28 }}>LR · BILLING · FLEET · NETWORK</div>
-            <h1>Your transport desk, online.</h1>
-            <p>Create bilty, loading slips, hiring notes and invoices from any browser — print-ready and saved to your company workspace.</p>
-            <ul>
-              <li>Web Lorry Receipts with multi-copy print</li>
-              <li>Invoice from LRs, receipts and ledgers</li>
-              <li>Fleet, parties and SIM tracking</li>
-            </ul>
-          </div>
-          <Link to="/" className="tw-auth-back">← Back to website</Link>
-        </section>
-
-        <form className="tw-auth-panel" onSubmit={onSubmit} noValidate>
-          <div className="tw-auth-tabs">
-            <button type="button" className={tab === 'login' ? 'active' : ''} onClick={() => switchTab('login')}>Sign in</button>
-            <button
-              type="button"
-              className={tab === 'register' ? 'active' : ''}
-              onClick={() => { switchTab('register'); setEmail(''); setPassword(''); setConfirmPassword('') }}
-            >
-              Create company
-            </button>
           </div>
 
-          {tab === 'login' ? (
-            <>
-              <h1>Welcome back</h1>
-              <p>Sign in with your company account.</p>
-              <label>Work email *<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" placeholder="you@company.com" /></label>
-              <label>Password *<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="current-password" /></label>
-            </>
-          ) : (
-            <>
-              <h1>Register your transport company</h1>
-              <p>Create a company workspace with validated admin login.</p>
-              <label>Company / transport business name *<input value={companyName} onChange={(e) => setCompanyName(e.target.value)} required placeholder="e.g. ABC Transport Services" />
-                {fieldErrors.companyName && <small className="field-error">{fieldErrors.companyName}</small>}
-              </label>
-              <label>Admin full name *<input value={adminName} onChange={(e) => setAdminName(e.target.value.replace(/[^A-Za-z .']/g, ''))} required placeholder="Your name" />
-                {fieldErrors.adminName && <small className="field-error">{fieldErrors.adminName}</small>}
-              </label>
-              <label>Work email *<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="admin@company.com" autoComplete="email" />
-                {fieldErrors.email && <small className="field-error">{fieldErrors.email}</small>}
-              </label>
-              <label>Mobile number * (10 digits)
-                <NumericInput mode="phone" value={phone} onChange={setPhone} required placeholder="9876543210" />
-                {fieldErrors.phone && <small className="field-error">{fieldErrors.phone}</small>}
-              </label>
-              <label>Create password *<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} placeholder="Min 8 chars, letters + numbers" autoComplete="new-password" />
-                {fieldErrors.password && <small className="field-error">{fieldErrors.password}</small>}
-              </label>
-              <label>Confirm password *<input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} placeholder="Re-enter password" autoComplete="new-password" />
-                {fieldErrors.confirmPassword && <small className="field-error">{fieldErrors.confirmPassword}</small>}
-              </label>
-              <div className="logo-uploader compact">
-                <div className="logo-preview-box">
-                  {logoUrl ? <img src={logoUrl} alt="Company logo preview" /> : <span>Logo</span>}
-                </div>
-                <div className="logo-uploader-actions">
-                  <label className="btn-outline" style={{ cursor: 'pointer' }}>
-                    Upload company logo
-                    <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void onLogoPick(e.target.files?.[0])} />
-                  </label>
-                  {logoUrl && <button type="button" className="btn-outline" onClick={() => setLogoUrl(null)}>Remove</button>}
-                  <small>Optional · shows on LR print &amp; visiting card</small>
+          <div className="tw-auth-v2-stats">
+            <div><b>26</b><small>Workspace modules</small></div>
+            <div><b>13</b><small>India freight hubs</small></div>
+            <div><b>5</b><small>Bilty formats</small></div>
+          </div>
+        </aside>
+
+        {/* Right Crisp Form Panel */}
+        <section className="tw-auth-v2-formwrap">
+          <form className="tw-auth-v2-form" onSubmit={(e) => void onSubmit(e)} noValidate>
+            <div className="tw-auth-v2-tabs" role="tablist">
+              <button type="button" className={tab === 'login' ? 'active' : ''} onClick={() => switchTab('login')}>
+                Sign in
+              </button>
+              <button
+                type="button"
+                className={tab === 'register' ? 'active' : ''}
+                onClick={() => { switchTab('register'); setEmail(''); setPassword(''); setConfirmPassword('') }}
+              >
+                Create company
+              </button>
+            </div>
+
+            <div className="tw-auth-v2-head">
+              <h2>{tab === 'login' ? 'Welcome back' : 'Create your workspace'}</h2>
+              <p>
+                {tab === 'login'
+                  ? 'Sign in to continue to your live transport command desk.'
+                  : 'Register your transport business in under a minute.'}
+              </p>
+            </div>
+
+            {tab === 'login' ? (
+              <div className="tw-auth-v2-fields">
+                <label>
+                  Work email
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoComplete="username"
+                    placeholder="demo@onevision.in"
+                  />
+                </label>
+
+                <label>
+                  Password
+                  <div className="tw-pass-wrap">
+                    <input
+                      type={showPass ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      minLength={8}
+                      autoComplete="current-password"
+                      placeholder="Enter your password"
+                    />
+                    <button
+                      type="button"
+                      className="tw-pass-eye"
+                      aria-label={showPass ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowPass((v) => !v)}
+                    >
+                      {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </label>
+
+                <div className="tw-auth-demo-strip">
+                  <div>
+                    <small>Demo credentials</small>
+                    <code>demo@onevision.in · Demo@123</code>
+                  </div>
+                  <button type="button" className="btn-fill-demo" onClick={fillDemo}>
+                    Auto-fill
+                  </button>
                 </div>
               </div>
-            </>
-          )}
+            ) : (
+              <div className="tw-auth-v2-grid">
+                <label className="full">
+                  Company / transport business name *
+                  <input
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    required
+                    placeholder="e.g. One Vision Transport Services"
+                  />
+                  {fieldErrors.companyName && <small className="field-error">{fieldErrors.companyName}</small>}
+                </label>
 
-          {error && <div className="login-error">{error}</div>}
-          <button className="tw-auth-submit" type="submit" disabled={loading}>
-            {loading ? 'Please wait…' : tab === 'login' ? 'Sign in to workspace →' : 'Create company account →'}
-          </button>
-          <small className="login-hint">{tab === 'login' ? 'New transporter? Switch to Create company.' : 'Already registered? Switch to Sign in.'}</small>
-        </form>
+                <label>
+                  Admin full name *
+                  <input
+                    value={adminName}
+                    onChange={(e) => setAdminName(e.target.value.replace(/[^A-Za-z .']/g, ''))}
+                    required
+                    placeholder="Your full name"
+                  />
+                  {fieldErrors.adminName && <small className="field-error">{fieldErrors.adminName}</small>}
+                </label>
+
+                <label>
+                  Mobile (10 digits) *
+                  <NumericInput mode="phone" value={phone} onChange={setPhone} required placeholder="9876543210" />
+                  {fieldErrors.phone && <small className="field-error">{fieldErrors.phone}</small>}
+                </label>
+
+                <label className="full">
+                  Work email *
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    placeholder="admin@company.com"
+                    autoComplete="email"
+                  />
+                  {fieldErrors.email && <small className="field-error">{fieldErrors.email}</small>}
+                </label>
+
+                <label>
+                  Password *
+                  <div className="tw-pass-wrap">
+                    <input
+                      type={showPass ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      minLength={8}
+                      placeholder="Min 8 chars"
+                      autoComplete="new-password"
+                    />
+                    <button type="button" className="tw-pass-eye" onClick={() => setShowPass((v) => !v)}>
+                      {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                  {fieldErrors.password && <small className="field-error">{fieldErrors.password}</small>}
+                </label>
+
+                <label>
+                  Confirm password *
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    minLength={8}
+                    placeholder="Re-enter password"
+                    autoComplete="new-password"
+                  />
+                  {fieldErrors.confirmPassword && <small className="field-error">{fieldErrors.confirmPassword}</small>}
+                </label>
+
+                <div className="tw-auth-logo-row full">
+                  <div className="tw-auth-logo-box">
+                    {logoUrl ? <img src={logoUrl} alt="Logo" /> : <ImagePlus size={18} />}
+                  </div>
+                  <div>
+                    <label className="tw-auth-upload-btn">
+                      {logoUrl ? 'Change company logo' : 'Upload company logo (optional)'}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void onLogoPick(e.target.files?.[0])} />
+                    </label>
+                    <small>Appears on printed Bilties, GST Invoices &amp; Visiting Card</small>
+                  </div>
+                  {logoUrl && (
+                    <button type="button" className="tw-auth-rm-btn" onClick={() => setLogoUrl(null)} title="Remove logo">
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Live Theme Selector — instantly repaints the entire page */}
+            <div className="tw-auth-v2-themes">
+              <div className="tw-auth-v2-themes-head">
+                <span>Workspace theme</span>
+                <small>Saved to your account</small>
+              </div>
+              <div className="tw-auth-v2-swatches">
+                {THEME_OPTIONS.map((opt) => {
+                  const active = selectedTheme === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`tw-auth-swatch ${active ? 'active' : ''}`}
+                      onClick={() => pickTheme(opt.id)}
+                    >
+                      <span className="dots">
+                        <i style={{ background: opt.rail }} />
+                        <i style={{ background: opt.primary }} />
+                        <i style={{ background: opt.accent }} />
+                      </span>
+                      <b>{opt.label.split(' ')[1] || opt.label}</b>
+                      {active && <Check size={13} className="chk" />}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {error && <div className="tw-auth-v2-error">{error}</div>}
+
+            <button className="tw-auth-v2-submit" type="submit" disabled={loading}>
+              <span>{loading ? 'Please wait…' : tab === 'login' ? 'Sign in to workspace' : 'Create company workspace'}</span>
+              {!loading && <ArrowRight size={16} />}
+            </button>
+
+            <p className="tw-auth-v2-switch">
+              {tab === 'login' ? (
+                <>New transport company? <button type="button" onClick={() => switchTab('register')}>Create workspace</button></>
+              ) : (
+                <>Already have an account? <button type="button" onClick={() => switchTab('login')}>Sign in</button></>
+              )}
+            </p>
+          </form>
+        </section>
       </div>
     </div>
   )

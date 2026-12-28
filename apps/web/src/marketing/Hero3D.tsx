@@ -1,155 +1,206 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import {
-  Check, ClipboardList, CreditCard, FileText, MapPin, Package, Search, Share2, Wallet
-} from 'lucide-react'
+  HIGHWAY_CORRIDORS,
+  HUB_BY_ID,
+  INDIA_HUBS,
+  INDIA_OUTLINE_LNG_LAT,
+  getRoutePoints,
+  latLngToWorld,
+  sampleQuadCurve
+} from '../lib/liveFleet'
+import { buildTruckRig, type TruckRig } from '../components/three/truckBuilder'
 
-type Tilt = { x: number; y: number }
-
-/** Hard CSS-3D stage: real device boxes with thickness + mouse tilt. */
+/** Live interactive WebGL 3D India logistics diorama for the public hero */
 export default function Hero3D() {
-  const stageRef = useRef<HTMLDivElement>(null)
-  const [tilt, setTilt] = useState<Tilt>({ x: 0, y: 0 })
-  const [hover, setHover] = useState(false)
+  const mountRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
-    const el = stageRef.current
-    if (!el) return
+    const container = mountRef.current
+    if (!container) return
 
-    const onMove = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect()
-      const nx = ((e.clientX - r.left) / r.width) * 2 - 1
-      const ny = ((e.clientY - r.top) / r.height) * 2 - 1
-      setHover(true)
-      setTilt({
-        x: Math.max(-1, Math.min(1, nx)),
-        y: Math.max(-1, Math.min(1, ny))
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+    } catch {
+      return
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.shadowMap.enabled = true
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.2
+    renderer.setSize(container.clientWidth || 560, container.clientHeight || 420)
+    container.innerHTML = ''
+    container.appendChild(renderer.domElement)
+
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera(
+      40,
+      (container.clientWidth || 560) / Math.max(1, container.clientHeight || 420),
+      0.1,
+      120
+    )
+    camera.position.set(-10, 17, 23)
+
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.enableZoom = false
+    controls.enablePan = false
+    controls.autoRotate = true
+    controls.autoRotateSpeed = 0.55
+    controls.maxPolarAngle = Math.PI / 2.2
+    controls.minPolarAngle = Math.PI / 5
+    controls.target.set(0, 0.8, 0.5)
+
+    // Lighting
+    scene.add(new THREE.HemisphereLight('#93c5fd', '#0f172a', 0.9))
+    const key = new THREE.DirectionalLight('#f8fafc', 1.8)
+    key.position.set(16, 22, 14)
+    scene.add(key)
+    const rim = new THREE.DirectionalLight('#fbbf24', 0.85)
+    rim.position.set(-16, 8, -12)
+    scene.add(rim)
+
+    // Extruded glowing India silhouette
+    const shape = new THREE.Shape()
+    INDIA_OUTLINE_LNG_LAT.forEach(([lng, lat], i) => {
+      const [x, z] = latLngToWorld(lat, lng)
+      if (i === 0) shape.moveTo(x, -z)
+      else shape.lineTo(x, -z)
+    })
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.42,
+      bevelEnabled: true,
+      bevelThickness: 0.14,
+      bevelSize: 0.14,
+      bevelSegments: 2
+    })
+    geo.rotateX(-Math.PI / 2)
+    const india = new THREE.Mesh(geo, [
+      new THREE.MeshStandardMaterial({ color: '#102922', roughness: 0.72, metalness: 0.25 }),
+      new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.42, roughness: 0.4 })
+    ])
+    scene.add(india)
+
+    // Base radar ring
+    const ringGeo = new THREE.RingGeometry(11.8, 12.0, 64)
+    ringGeo.rotateX(-Math.PI / 2)
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.28, side: THREE.DoubleSide }))
+    ring.position.y = -0.1
+    scene.add(ring)
+
+    // Highway arcs + pulses
+    const pulses: Array<{ curve: THREE.QuadraticBezierCurve3; mesh: THREE.Mesh; offset: number }> = []
+    const pGeo = new THREE.SphereGeometry(0.11, 8, 8)
+    const pMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' })
+    HIGHWAY_CORRIDORS.forEach((c, idx) => {
+      const [p0, p1, p2] = c.waypoints
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(p0[0], 0.65, p0[1]),
+        new THREE.Vector3(p1[0], 1.55 + (idx % 3) * 0.2, p1[1]),
+        new THREE.Vector3(p2[0], 0.65, p2[1])
+      )
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(28))
+      scene.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: idx % 2 === 0 ? '#34d399' : '#fbbf24', transparent: true, opacity: 0.58 })))
+      const m = new THREE.Mesh(pGeo, pMat)
+      scene.add(m)
+      pulses.push({ curve, mesh: m, offset: Math.random() })
+    })
+
+    // City towers
+    INDIA_HUBS.forEach((hub) => {
+      const isHq = hub.role === 'hq'
+      const h = isHq ? 0.9 : 0.55
+      const tower = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, h, 0.32),
+        new THREE.MeshStandardMaterial({
+          color: '#0f172a',
+          emissive: isHq ? '#f59e0b' : '#38bdf8',
+          emissiveIntensity: 0.9
+        })
+      )
+      tower.position.set(hub.x, 0.56 + h / 2, hub.z)
+      scene.add(tower)
+    })
+
+    // 4 miniature live trucks cruising across India
+    const demoRoutes: Array<{ from: string; to: string; color: string; p: number }> = [
+      { from: 'ahmedabad', to: 'mumbai', color: '#0ea5e9', p: 0.2 },
+      { from: 'delhi', to: 'mumbai', color: '#ef4444', p: 0.5 },
+      { from: 'hyderabad', to: 'bengaluru', color: '#10b981', p: 0.3 },
+      { from: 'delhi', to: 'kolkata', color: '#f59e0b', p: 0.65 }
+    ]
+    const rigs: Array<{ rig: TruckRig; from: string; to: string; p: number }> = demoRoutes.map((r) => {
+      const rig = buildTruckRig({
+        bodyType: 'container32',
+        accentColor: r.color,
+        cabColor: '#ffffff',
+        plateLabel: HUB_BY_ID[r.from]?.name.toUpperCase() ?? 'LIVE',
+        subLabel: 'TRANSWEB 3D',
+        scale: 0.24,
+        castShadow: false,
+        withHeadlightBeams: true,
+        detailed: false
       })
-    }
-    const onLeave = () => {
-      setHover(false)
-      setTilt({ x: 0, y: 0 })
-    }
+      rig.headlightBeams.forEach((b) => { ;(b.material as THREE.MeshBasicMaterial).opacity = 0.28 })
+      scene.add(rig.group)
+      return { rig, from: r.from, to: r.to, p: r.p }
+    })
 
-    el.addEventListener('pointermove', onMove)
-    el.addEventListener('pointerleave', onLeave)
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const w = Math.max(120, entry.contentRect.width)
+        const h = Math.max(120, entry.contentRect.height)
+        camera.aspect = w / h
+        camera.updateProjectionMatrix()
+        renderer.setSize(w, h)
+      }
+    })
+    ro.observe(container)
+
+    let rafId = 0
+    let last = performance.now()
+    let elapsed = 0
+    const animate = (now: number) => {
+      rafId = requestAnimationFrame(animate)
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      elapsed += dt
+
+      pulses.forEach((p) => {
+        p.curve.getPoint((elapsed * 0.18 + p.offset) % 1, p.mesh.position)
+      })
+
+      rigs.forEach((item) => {
+        item.p = (item.p + dt * 0.06) % 1
+        const [p0, p1, p2] = getRoutePoints(item.from, item.to)
+        const { x, z, dx, dz } = sampleQuadCurve(p0, p1, p2, item.p)
+        item.rig.group.position.set(x, 0.62, z)
+        item.rig.group.rotation.y = Math.atan2(dx, dz)
+        item.rig.wheels.forEach((w) => { w.rotation.x += dt * 10 })
+      })
+
+      controls.update()
+      renderer.render(scene, camera)
+    }
+    rafId = requestAnimationFrame(animate)
+
     return () => {
-      el.removeEventListener('pointermove', onMove)
-      el.removeEventListener('pointerleave', onLeave)
+      cancelAnimationFrame(rafId)
+      ro.disconnect()
+      controls.dispose()
+      rigs.forEach((r) => r.rig.dispose())
+      renderer.dispose()
     }
   }, [])
 
-  const rx = 32 - tilt.y * 26
-  const ry = -56 + tilt.x * 40
-
   return (
-    <div
-      ref={stageRef}
-      className={`hero3d${hover ? ' is-hover' : ''}`}
-      aria-hidden
-    >
-      <div className="hero3d-glow" />
-      <div className="hero3d-grid" />
-
-      <div
-        className="hero3d-world"
-        style={hover ? { transform: `rotateX(${rx}deg) rotateY(${ry}deg)` } : undefined}
-      >
-        <div className="hero3d-platform">
-          <div className="hero3d-platform-face" />
-          <div className="hero3d-platform-edge" />
-        </div>
-
-        {/* Tablet — thick 3D box */}
-        <div className="h3d-tablet">
-          <div className="h3d-face h3d-front">
-            <div className="hero3d-desk">
-              <div className="hero3d-desk-top">
-                <b>Trans<span>Web</span></b>
-                <small>FY 2026-27</small>
-              </div>
-              <div className="hero3d-promo">Your Document in your Design</div>
-              <div className="hero3d-quick">
-                <span className="red"><Share2 size={14} /><i>LIVE</i>Live Bid</span>
-                <span className="green"><Search size={14} /><i>FREE</i>Directory</span>
-                <span className="blue"><Package size={14} />View Market</span>
-              </div>
-              <div className="hero3d-list">
-                <b>FOR CUSTOMER</b>
-                <div><ClipboardList size={12} /> Quotation</div>
-                <div><FileText size={12} /> Lorry Receipt / Bilty</div>
-                <div><CreditCard size={12} /> Invoice</div>
-                <div><Package size={12} /> Loading Slip</div>
-                <div><Check size={12} /> Delivery Slip</div>
-                <div><Wallet size={12} /> Payment Receipt</div>
-              </div>
-            </div>
-          </div>
-          <div className="h3d-face h3d-back" />
-          <div className="h3d-face h3d-right" />
-          <div className="h3d-face h3d-left" />
-          <div className="h3d-face h3d-top" />
-          <div className="h3d-face h3d-bottom" />
-        </div>
-
-        {/* Phone — thick 3D box */}
-        <div className="h3d-phone">
-          <div className="h3d-face h3d-front">
-            <div className="hero3d-phone-notch" />
-            <div className="hero3d-phone-screen">
-              <div className="hero3d-appbar">
-                <span className="hero3d-burger" />
-                <div>
-                  <b>Trans<span>Web</span></b>
-                  <small>FY 2026-27</small>
-                </div>
-                <span className="hero3d-avatar">TW</span>
-              </div>
-              <div className="hero3d-phone-promo">
-                <b>Your Document in your Design</b>
-                <small>Customize LR &amp; invoice</small>
-              </div>
-              <div className="hero3d-circles">
-                <div className="c red"><Share2 size={16} /><em>LIVE</em><span>Live Bid</span></div>
-                <div className="c green"><Search size={16} /><em>FREE</em><span>Directory</span></div>
-                <div className="c blue"><Package size={16} /><span>View Market</span></div>
-              </div>
-              <div className="hero3d-phone-list">
-                <small>FOR CUSTOMER</small>
-                <div><ClipboardList size={14} /><span>QUOTATION</span></div>
-                <div><FileText size={14} /><span>LORRY RECEIPT / BILTY</span></div>
-                <div><CreditCard size={14} /><span>INVOICE</span></div>
-                <div><Package size={14} /><span>LOADING SLIP</span></div>
-                <div><Check size={14} /><span>DELIVERY SLIP</span></div>
-              </div>
-            </div>
-          </div>
-          <div className="h3d-face h3d-back" />
-          <div className="h3d-face h3d-right" />
-          <div className="h3d-face h3d-left" />
-          <div className="h3d-face h3d-top" />
-          <div className="h3d-face h3d-bottom" />
-        </div>
-
-        {/* Floating SIM card */}
-        <div className="h3d-card h3d-card-map">
-          <div className="h3d-card-face">
-            <small>Track Your Goods</small>
-            <div className="hero3d-map-pin"><MapPin size={16} /></div>
-            <b>SIM Tracking</b>
-            <span>MH 12 AB 4521 · Live</span>
-          </div>
-          <div className="h3d-card-side" />
-        </div>
-
-        {/* Floating LR doc */}
-        <div className="h3d-card h3d-card-doc">
-          <div className="h3d-card-face">
-            <em>LR / BILTY</em>
-            <b>TW-LR-10482</b>
-            <span>Pune → Mumbai</span>
-            <span className="ok">Printed · Shared</span>
-          </div>
-          <div className="h3d-card-side" />
-        </div>
+    <div className="tw-hero3d-stage" aria-label="Interactive 3D India freight network">
+      <div ref={mountRef} className="tw3d-canvas-host" />
+      <div className="tw-hero3d-caption">
+        <i /> Live 3D Freight Twin · Drag to orbit
       </div>
     </div>
   )

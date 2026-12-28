@@ -1,71 +1,124 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Activity, ArrowUpRight, Building2, BusFront, ChartNoAxesCombined, Check, ChevronDown,
-  CircleHelp, ClipboardList, CreditCard, Download, FileText, IdCard, LayoutDashboard, LogOut,
-  MapPin, Menu, Package, Plus, Search, Settings, Share2, ShieldCheck, Truck, Users, Wallet, X
+  Activity, ArrowLeft, ArrowUpRight, BadgeIndianRupee, BookMarked, BookOpen, Box, Building2,
+  CalendarCheck2, ChartNoAxesCombined, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown,
+  CircleHelp, ClipboardCheck, ClipboardList, CreditCard, Download, FileDiff, FileText, Fuel,
+  Globe, Handshake, IdCard, LayoutDashboard, LogOut, MapPin, Menu, Package, PackageCheck, Plus,
+  ReceiptIndianRupee, Route as RouteIcon, ScrollText, Search, Settings, ShieldCheck, Stamp,
+  Truck, Upload, UserCheck, Users, Wallet, X
 } from 'lucide-react'
 import {
-  createModuleRecord, fetchAllModules, fetchDashboard, fetchEwayStatus, fetchMe, fetchSubscription, getToken, login, setToken,
+  createModuleRecord, exportWorkspaceBackupJson, fetchAllModules, fetchDashboard, fetchEwayStatus, fetchMe,
+  fetchSubscription, getToken, importWorkspaceBackupJson, login, setToken,
   type AuthUser, type DashboardData, type PlanId
 } from './api'
 import { moduleConfigs } from './data'
 import { exportCsv } from './lib/exportCsv'
 import type { RecordItem } from './types'
 import BiltyPage from './pages/BiltyPage'
+import PublicBiltyViewPage from './pages/PublicBiltyViewPage'
 import FinanceDocumentsPage from './pages/FinanceDocumentsPage'
 import AttendancePage from './pages/AttendancePage'
 import ReportsPage from './pages/ReportsPage'
 import LetterheadPage from './pages/LetterheadPage'
-import OpsDocumentPage from './pages/OpsDocumentPage'
+import LedgersPage from './pages/LedgersPage'
+import ExpensesPage from './pages/ExpensesPage'
+import BranchesPage from './pages/BranchesPage'
+import UsersRolesPage from './pages/UsersRolesPage'
+import LoadingSlipPage from './pages/LoadingSlipPage'
+import QuotationPage from './pages/QuotationPage'
+import TruckHiringPage from './pages/TruckHiringPage'
+import MemoPage from './pages/MemoPage'
+import PodPage from './pages/PodPage'
+import BookingsPage from './pages/BookingsPage'
+import TripsPage from './pages/TripsPage'
+import NetworkPartiesPage from './pages/PartiesPage'
 import NetworkExtrasPage from './pages/NetworkExtrasPage'
 import TrackingPage from './pages/TrackingPage'
+import LiveOps3DPage from './pages/LiveOps3DPage'
+import Fleet3DPage from './pages/Fleet3DPage'
+import CommandCenter3D from './components/three/CommandCenter3D'
+import {
+  HUB_BY_ID,
+  createInitialFleet,
+  createLiveTruckFromInput,
+  formatEta,
+  loadSavedCustomTrucks,
+  saveCustomTruck,
+  stepFleetSimulation,
+  type LiveTruck,
+  type TruckBodyType
+} from './lib/liveFleet'
 import DriverTrackConsentPage from './pages/DriverTrackConsentPage'
 import NumericInput from './components/NumericInput'
+import GuideDrawer from './components/GuideDrawer'
 import PublicSite from './marketing/PublicSite'
 import { marketingPlans } from './marketing/content'
 import { isValidGstin, isValidIndianMobile } from './lib/validation'
+import { THEME_OPTIONS, getThemeForUser, setThemeForUser, type AppThemeId } from './lib/theme'
+import { GROUP_LABELS, LANG_OPTIONS, NAV_LABELS, UI_TEXT, loadLang, saveLang, type AppLang } from './lib/i18n'
+import { applyFullAppTranslation, startTranslationObserver } from './lib/autoTranslate'
+import { loadFullBilties } from './lib/biltyStore'
 import { activatePlanAfterPaymentLink, formatPlanAmount, getFallbackPaymentLink, startPlanCheckout } from './lib/checkout'
 
-const groups = [
-  { label: 'WORKSPACE', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard }] },
+type NavItem = {
+  to: string
+  label: string
+  icon: typeof LayoutDashboard
+  step?: string
+}
+
+type NavGroup = {
+  label: string
+  items: NavItem[]
+}
+
+const groups: NavGroup[] = [
+  {
+    label: 'WORKSPACE',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/live-3d', label: 'Live 3D Command', icon: Globe }
+    ]
+  },
   {
     label: 'DOCUMENTS',
     items: [
-      { to: '/loading', label: 'Loading Slips', icon: Package },
-      { to: '/bilty', label: 'Lorry Receipt / Bilty', icon: FileText },
-      { to: '/quotations', label: 'Quotations', icon: FileText },
-      { to: '/hiring', label: 'Truck Hiring Notes', icon: BusFront },
-      { to: '/memo', label: 'Memo / Transit Pass', icon: FileText },
-      { to: '/pod', label: 'Delivery & POD', icon: Check }
+      { to: '/quotations', label: 'Quotations', icon: BadgeIndianRupee, step: '1' },
+      { to: '/loading', label: 'Loading Slips', icon: PackageCheck, step: '2' },
+      { to: '/bilty', label: 'Lorry Receipt / Bilty', icon: FileText, step: '3' },
+      { to: '/hiring', label: 'Truck Hiring Notes', icon: Handshake, step: '4' },
+      { to: '/memo', label: 'Memo / Transit Pass', icon: ScrollText, step: '5' },
+      { to: '/pod', label: 'Delivery & POD', icon: ClipboardCheck, step: '6' }
     ]
   },
   {
     label: 'OPERATIONS',
     items: [
-      { to: '/bookings', label: 'Bookings', icon: ClipboardList },
-      { to: '/trips', label: 'Trips', icon: Truck },
-      { to: '/tracking', label: 'SIM Tracking', icon: MapPin },
-      { to: '/attendance', label: 'Driver Attendance', icon: Check }
+      { to: '/bookings', label: 'Bookings', icon: CalendarCheck2 },
+      { to: '/trips', label: 'Trips', icon: RouteIcon },
+      { to: '/tracking', label: 'Live 3D & SIM Track', icon: MapPin },
+      { to: '/attendance', label: 'Driver Attendance', icon: UserCheck }
     ]
   },
   {
     label: 'NETWORK',
     items: [
       { to: '/parties', label: 'Parties & Transporters', icon: Users },
-      { to: '/visiting-card', label: 'Visiting Card', icon: IdCard },
-      { to: '/fleet', label: 'Fleet & Drivers', icon: Truck }
+      { to: '/fleet', label: 'Fleet & Drivers', icon: Truck },
+      { to: '/visiting-card', label: 'Visiting Card', icon: IdCard }
     ]
   },
   {
     label: 'FINANCE',
     items: [
-      { to: '/billing', label: 'Invoices & Billing', icon: CreditCard },
+      { to: '/billing', label: 'Invoices & Billing', icon: ReceiptIndianRupee },
       { to: '/payment-receipts', label: 'Payment Receipts', icon: Wallet },
       { to: '/paid-advice', label: 'Paid Advice', icon: ArrowUpRight },
-      { to: '/credit-notes', label: 'Credit / Debit Notes', icon: FileText },
-      { to: '/expenses', label: 'Expenses & Vouchers', icon: Wallet },
-      { to: '/ledgers', label: 'Ledgers', icon: Activity },
+      { to: '/credit-notes', label: 'Credit / Debit Notes', icon: FileDiff },
+      { to: '/expenses', label: 'Expenses & Vouchers', icon: Fuel },
+      { to: '/ledgers', label: 'Ledgers', icon: BookMarked },
       { to: '/reports', label: 'Reports', icon: ChartNoAxesCombined }
     ]
   },
@@ -74,7 +127,7 @@ const groups = [
     items: [
       { to: '/branches', label: 'Branches', icon: Building2 },
       { to: '/users', label: 'Users & Roles', icon: ShieldCheck },
-      { to: '/letterhead', label: 'Letterhead', icon: FileText },
+      { to: '/letterhead', label: 'Letterhead', icon: Stamp },
       { to: '/settings', label: 'Settings', icon: Settings }
     ]
   }
@@ -291,8 +344,8 @@ const olrForCustomer = [
 ] as const
 
 const olrForSupplier = [
-  { to: '/hiring', title: 'Truck Hiring Note', sub: 'Supplier note', icon: BusFront, tone: 'amber' },
-  { to: '/memo', title: 'Transit Pass / Memo', sub: 'Share with truck supplier', icon: Share2, tone: 'blue' },
+  { to: '/hiring', title: 'Truck Hiring Note', sub: 'Supplier note', icon: Handshake, tone: 'amber' },
+  { to: '/memo', title: 'Transit Pass / Memo', sub: 'Share with truck supplier', icon: ScrollText, tone: 'blue' },
   { to: '/paid-advice', title: 'Paid Advice', sub: 'Supplier payment', icon: ArrowUpRight, tone: 'green' },
   { to: '/expenses', title: 'Expense Voucher', sub: 'Cash / advance', icon: Wallet, tone: 'orange' },
   { to: '/ledgers', title: 'Accounts / Ledger', sub: 'Customer & supplier khata', icon: Activity, tone: 'teal' },
@@ -306,35 +359,78 @@ const olrForSupplier = [
 ] as const
 
 function DashTile({
-  to, title, sub, icon: Icon, tone
+  to, title, sub, icon: Icon, tone, onOpen
 }: {
   to: string
   title: string
   sub: string
   icon: typeof FileText
   tone: string
+  onOpen: (path: string, title: string) => void
 }) {
   return (
-    <Link to={to} className={`tw-tile ${tone}`}>
+    <button
+      type="button"
+      onClick={() => onOpen(to, title)}
+      className={`tw-tile ${tone}`}
+      style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}
+    >
       <span className="tw-tile-icon"><Icon size={20} /></span>
       <span className="tw-tile-text">
         <b>{title}</b>
         <small>{sub}</small>
       </span>
       <span className="tw-tile-chevron" aria-hidden>›</span>
-    </Link>
+    </button>
   )
 }
 
 function Dashboard({
   data,
   loading,
-  companyName
+  companyName,
+  userName,
+  fleet,
+  selectedTruckId,
+  onSelectTruck,
+  onOpenGuide,
+  renderInlineModule
 }: {
   data: DashboardData | null
   loading: boolean
   companyName: string
+  userName: string
+  fleet: LiveTruck[]
+  selectedTruckId: string | null
+  onSelectTruck: (id: string) => void
+  onOpenGuide: () => void
+  renderInlineModule: (path: string) => React.ReactNode
 }) {
+  const [inlineView, setInlineView] = useState<{ path: string; title: string } | null>(null)
+  const openInline = (path: string, title?: string) => {
+    setInlineView({ path, title: title || pathTitle[path] || 'Module' })
+  }
+
+  useEffect(() => {
+    if (!inlineView) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setInlineView(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [inlineView])
+  const ewbAlerts = useMemo(() => {
+    const today = Date.now()
+    return loadFullBilties()
+      .filter((b) => b.ewayBillNo && b.ewayValidUpto)
+      .map((b) => {
+        const hrsLeft = Math.round((new Date(b.ewayValidUpto).getTime() - today) / (1000 * 60 * 60))
+        return { lr: b.lrNumber, ewb: b.ewayBillNo, truck: b.vehicleNumber, validUpto: b.ewayValidUpto, hrsLeft }
+      })
+      .filter((x) => x.hrsLeft <= 72)
+      .sort((a, b) => a.hrsLeft - b.hrsLeft)
+  }, [])
+
   const stats = (data?.stats?.length
     ? data.stats
     : [
@@ -349,32 +445,125 @@ function Dashboard({
     icon: [Truck, ClipboardList, Package, Wallet][i] ?? Truck
   }))
 
+  const activeTruck = fleet.find((t) => t.id === selectedTruckId) ?? fleet[0] ?? null
   const trips = data?.recentTrips?.slice(0, 5) ?? []
   const attention = data?.attention?.slice(0, 4) ?? []
 
   return (
     <div className="tw-home">
-      <section className="tw-stage tw-stage-flat">
-        <div className="tw-stage-copy">
-          <div className="eyebrow">Transporter desk</div>
-          <h1>{companyName}</h1>
-          <p>Create bilty, invoice parties, hire trucks and track consignments from this workspace.</p>
-          <div className="heading-actions">
-            <Link to="/bilty" className="btn btn-primary"><FileText size={16} /> New bilty</Link>
-            <Link to="/billing" className="btn btn-outline"><CreditCard size={16} /> Create invoice</Link>
-            <Link to="/tracking" className="btn btn-outline"><MapPin size={16} /> SIM tracking</Link>
+      <div className="tw-dashboard-heading">
+        <div>
+          <span>Live 3D Operations · {companyName}</span>
+          <h2>Good morning, {userName.split(' ')[0] || 'there'}</h2>
+        </div>
+        <div className="heading-actions">
+          <button type="button" className="btn btn-outline" onClick={onOpenGuide}><BookOpen size={15} /> How it works</button>
+          <button type="button" className="btn btn-primary" onClick={() => openInline('/live-3d', 'Live 3D Command')}><Globe size={15} /> Open Full 3D Tower</button>
+          <div className="tw-date-chip">
+            <span>{new Date().toLocaleDateString('en-IN', { weekday: 'short' })}</span>
+            <b>{new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</b>
           </div>
         </div>
-        <div className="tw-stage-metrics" aria-hidden>
-          <div>
-            <small>Today</small>
-            <b>LR · Invoice · Track</b>
+      </div>
+
+      {/* Live Interactive 3D India Digital Twin right on the Dashboard */}
+      <section className="tw-hero3d-dash">
+        <div className="tw-hero3d-dash-canvas">
+          <CommandCenter3D
+            fleet={fleet}
+            selectedTruckId={activeTruck?.id ?? null}
+            onSelectTruck={onSelectTruck}
+            height={440}
+            compact
+          />
+        </div>
+        <div className="tw-hero3d-dash-side">
+          <div className="eyebrow" style={{ color: '#38bdf8' }}>LIVE TELEMETRY</div>
+          <h3>{activeTruck ? activeTruck.vehicleNumber : 'India Fleet Network'}</h3>
+          {activeTruck ? (
+            <>
+              <p className="tw-hero3d-route">
+                {HUB_BY_ID[activeTruck.originId]?.name} → {HUB_BY_ID[activeTruck.destinationId]?.name}
+              </p>
+              <div className="tw-hero3d-metrics">
+                <div><small>Speed</small><b>{activeTruck.speedKmph} km/h</b></div>
+                <div><small>ETA</small><b>{formatEta(activeTruck.etaMinutes)}</b></div>
+                <div><small>Fuel</small><b>{Math.round(activeTruck.fuelPct)}%</b></div>
+                <div><small>Progress</small><b>{Math.round(activeTruck.progress * 100)}%</b></div>
+              </div>
+              <div className="tw-hero3d-bar">
+                <i style={{ width: `${Math.round(activeTruck.progress * 100)}%`, background: activeTruck.accentColor }} />
+              </div>
+              <small className="tw-hero3d-meta">
+                Driver: {activeTruck.driverName} · {activeTruck.lrNumber} · near {activeTruck.nearestHub}
+              </small>
+            </>
+          ) : null}
+          <div className="tw-hero3d-btns">
+            <button type="button" className="btn btn-primary" onClick={() => openInline('/live-3d', 'Live 3D Command')}><Globe size={14} /> Full 3D Map</button>
+            <button type="button" className="btn btn-outline tw-btn-glass" onClick={() => openInline('/tracking', 'Live 3D & SIM Track')}><Truck size={14} /> 3D Highway</button>
+            <button type="button" className="btn btn-outline tw-btn-glass" onClick={() => openInline('/fleet', 'Fleet & Drivers')}><Box size={14} /> 3D Fleet</button>
           </div>
-          <div>
-            <small>Workspace</small>
-            <b>Documents ready</b>
+          <div className="tw-hero3d-ticker">
+            {fleet.slice(0, 4).map((t) => (
+              <button
+                type="button"
+                key={t.id}
+                className={activeTruck?.id === t.id ? 'active' : ''}
+                onClick={() => onSelectTruck(t.id)}
+              >
+                <i style={{ background: t.accentColor }} />
+                <span>{t.vehicleNumber}</span>
+                <em>{t.speedKmph} km/h</em>
+              </button>
+            ))}
           </div>
         </div>
+      </section>
+
+      <section className="tw-lifecycle-bar" aria-label="Bilty to billing workflow">
+        <div className="tw-lifecycle-head">
+          <div>
+            <b>Bilty-to-Billing Lifecycle</b>
+            <small>Follow steps 1 → 8 to run every consignment end-to-end</small>
+          </div>
+          <button type="button" className="btn btn-outline btn-sm" onClick={onOpenGuide}>
+            <BookOpen size={13} /> Open full guide &amp; glossary
+          </button>
+        </div>
+        <div className="tw-lifecycle-steps">
+          {[
+            ['1', 'Quotation', '/quotations'],
+            ['2', 'Loading Slip', '/loading'],
+            ['3', 'Bilty / LR', '/bilty'],
+            ['4', 'Hiring & Memo', '/hiring'],
+            ['5', 'Live 3D Track', '/live-3d'],
+            ['6', 'Delivery POD', '/pod'],
+            ['7', 'GST Invoice', '/billing'],
+            ['8', 'Receipt & P&L', '/reports']
+          ].map(([num, label, to]) => (
+            <button key={num} type="button" onClick={() => openInline(to, label)} className="tw-lifecycle-step" style={{ cursor: 'pointer', font: 'inherit', textAlign: 'left' }}>
+              <em>{num}</em>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="tw-quick-grid" aria-label="Quick actions">
+        <button type="button" onClick={() => openInline('/bilty', 'Lorry Receipt / Bilty')} className="tw-quick red" style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+          <span className="tw-quick-icon"><FileText size={20} /></span>
+          <span><b>Create Lorry Receipt</b><small>Start a consignment document</small></span>
+          <i className="tw-quick-badge">POPULAR</i>
+        </button>
+        <button type="button" onClick={() => openInline('/tracking', 'Live 3D & SIM Track')} className="tw-quick blue" style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+          <span className="tw-quick-icon"><MapPin size={20} /></span>
+          <span><b>Track a shipment</b><small>View live route and SIM status</small></span>
+        </button>
+        <button type="button" onClick={() => openInline('/billing', 'Invoices & Billing')} className="tw-quick green" style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+          <span className="tw-quick-icon"><CreditCard size={20} /></span>
+          <span><b>Prepare invoice</b><small>Bill completed consignments</small></span>
+        </button>
       </section>
 
       <div className="tw-stats">
@@ -392,6 +581,33 @@ function Dashboard({
         })}
       </div>
 
+      {/* Live E-Way Bill Expiry Alert Strip (Solves #1 Indian Highway Penalty Pain Point!) */}
+      {ewbAlerts.length > 0 && (
+        <section className="panel" style={{ padding: '14px 18px', borderColor: '#fde68a', background: '#fffbeb' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+            <b style={{ fontSize: 13.5, color: '#92400e' }}>
+              ⏱ E-Way Bill Expiry Watch ({ewbAlerts.length} approaching deadline — extend Part-B to avoid RTO penalty)
+            </b>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => openInline('/bilty', 'Lorry Receipt / Bilty')}>
+              Open Bilty Studio
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+            {ewbAlerts.slice(0, 4).map((a) => (
+              <div key={a.lr} style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: 9, padding: '8px 11px', fontSize: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <b>{a.lr}</b>
+                  <span style={{ color: a.hrsLeft < 0 ? '#dc2626' : '#d97706', fontWeight: 700 }}>
+                    {a.hrsLeft < 0 ? `Expired ${Math.abs(a.hrsLeft)}h ago` : `${a.hrsLeft}h left`}
+                  </span>
+                </div>
+                <small style={{ color: '#64748b' }}>EWB: {a.ewb} · {a.truck}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="tw-desk-grid">
         <section className="tw-panel">
           <div className="tw-section-head">
@@ -402,14 +618,14 @@ function Dashboard({
             {loading && <div className="empty-state">Loading trips…</div>}
             {!loading && trips.length === 0 && <div className="empty-state">No trips yet. Create a booking or bilty to get started.</div>}
             {trips.map((t) => (
-              <Link key={t.id} to="/trips" className="tw-trip-row">
+              <button key={t.id} type="button" onClick={() => openInline('/trips', 'Trips & Active Runs')} className="tw-trip-row" style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
                 <div>
                   <b>{t.route}</b>
                   <small>{t.customer} · {t.vehicle}</small>
                 </div>
                 <Status value={t.status} />
                 <span className="amount">{t.freight}</span>
-              </Link>
+              </button>
             ))}
           </div>
         </section>
@@ -425,13 +641,13 @@ function Dashboard({
             {attention.map((a) => {
               const Icon = attentionIcons[a.tone as keyof typeof attentionIcons] ?? FileText
               return (
-                <Link key={a.title} to={a.href} className={`tw-attention ${a.tone}`}>
+                <button key={a.title} type="button" onClick={() => openInline(a.href, a.title)} className={`tw-attention ${a.tone}`} style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
                   <span className="tw-attention-icon"><Icon size={16} /></span>
                   <div>
                     <b>{a.title}</b>
                     <small>{a.detail}</small>
                   </div>
-                </Link>
+                </button>
               )
             })}
           </div>
@@ -444,7 +660,7 @@ function Dashboard({
           <p>Documents and billing you share with consignors</p>
         </div>
         <div className="tw-tile-grid">
-          {olrForCustomer.map((m) => <DashTile key={m.to} {...m} />)}
+          {olrForCustomer.map((m) => <DashTile key={m.to} {...m} onOpen={openInline} />)}
         </div>
       </section>
 
@@ -454,9 +670,29 @@ function Dashboard({
           <p>Hiring, fleet, accounts and administration</p>
         </div>
         <div className="tw-tile-grid">
-          {olrForSupplier.map((m) => <DashTile key={m.to} {...m} />)}
+          {olrForSupplier.map((m) => <DashTile key={m.to} {...m} onOpen={openInline} />)}
         </div>
       </section>
+
+      {/* Inline Module Sheet — opens ANY Dashboard item right on the Dashboard without navigating! */}
+      {inlineView && (
+        <div className="tw-inline-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setInlineView(null) }}>
+          <div className="tw-inline-sheet" role="dialog" aria-modal="true" aria-label={inlineView.title}>
+            <div className="tw-inline-head no-print">
+              <div>
+                <small>OPENED INSIDE DASHBOARD · NO NAVIGATION</small>
+                <b>{inlineView.title}</b>
+              </div>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setInlineView(null)}>
+                <ArrowLeft size={14} /> Back to Dashboard
+              </button>
+            </div>
+            <div className="tw-inline-body">
+              {renderInlineModule(inlineView.path)}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -568,7 +804,7 @@ function ModulePage({
       {module === 'payments' && (
         <div className="demo-note warning">
           <ShieldCheck size={16} />
-          <span>Payment records are stored in the API. Direct bank payouts stay disabled until a regulated provider is connected.</span>
+          <span>Payment records are stored locally in this browser demo. Direct bank payouts are not executed.</span>
         </div>
       )}
     </div>
@@ -577,10 +813,14 @@ function ModulePage({
 
 function SettingsPage({
   user,
-  onUserRefresh
+  onUserRefresh,
+  theme,
+  onThemeChange
 }: {
   user: AuthUser
   onUserRefresh: (next: AuthUser) => void
+  theme: AppThemeId
+  onThemeChange: (next: AppThemeId) => void
 }) {
   const location = useLocation()
   const [payingPlan, setPayingPlan] = useState<string | null>(null)
@@ -694,16 +934,88 @@ function SettingsPage({
               }
             />
           </label>
+          <div style={{ marginTop: 18 }}>
+            <small style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--tw-ink-2)', marginBottom: 8 }}>
+              My workspace theme (saved per account)
+            </small>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              {THEME_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onThemeChange(opt.id)}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: 4,
+                    padding: '10px 11px',
+                    borderRadius: 10,
+                    border: theme === opt.id ? `2px solid ${opt.primary}` : '1px solid var(--tw-border-strong)',
+                    background: theme === opt.id ? 'var(--tw-primary-soft)' : '#ffffff',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', gap: 4 }}>
+                    <i style={{ width: 13, height: 13, borderRadius: '50%', background: opt.rail, display: 'inline-block' }} />
+                    <i style={{ width: 13, height: 13, borderRadius: '50%', background: opt.primary, display: 'inline-block' }} />
+                    <i style={{ width: 13, height: 13, borderRadius: '50%', background: opt.accent, display: 'inline-block' }} />
+                  </span>
+                  <b style={{ fontSize: 12, color: 'var(--tw-ink)' }}>{opt.label}</b>
+                  <small style={{ fontSize: 10.5, color: 'var(--tw-muted)' }}>{opt.tagline}</small>
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
         <section className="panel settings-card">
           <h2>Workspace & Integrations</h2>
-          <p>API auth is active. Configure letterhead for printed documents.</p>
-          <Link className="btn btn-outline" to="/letterhead" style={{ marginBottom: 12, display: 'inline-flex' }}>Edit company letterhead</Link>
+          <p>Offline-safe local storage keeps your desk working even when highway internet drops. Export a JSON backup anytime.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+            <Link className="btn btn-outline" to="/letterhead">Edit company letterhead</Link>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                const json = exportWorkspaceBackupJson()
+                const blob = new Blob([json], { type: 'application/json' })
+                const a = document.createElement('a')
+                a.href = URL.createObjectURL(blob)
+                a.download = `transweb-backup-${new Date().toISOString().slice(0, 10)}.json`
+                a.click()
+                setPayOk('Offline JSON backup downloaded successfully.')
+              }}
+            >
+              <Download size={14} /> Backup JSON
+            </button>
+            <label className="btn btn-outline" style={{ margin: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+              <Upload size={14} /> Restore JSON
+              <input
+                type="file"
+                accept="application/json"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  void file.text().then((text) => {
+                    try {
+                      const count = importWorkspaceBackupJson(text)
+                      setPayOk(`Restored ${count} workspace stores. Refreshing…`)
+                      window.setTimeout(() => window.location.reload(), 600)
+                    } catch {
+                      setPayError('Invalid backup JSON file.')
+                    }
+                  })
+                }}
+              />
+            </label>
+          </div>
           {[
-            ['Node.js API', true, 'Connected'],
-            ['SQLite / Prisma', true, 'Connected'],
-            ['JWT Authentication', true, 'Connected'],
-            ['Printable LR / Receipts', true, 'Connected'],
+            ['Standalone frontend', true, 'Active'],
+            ['Browser localStorage', true, 'Active'],
+            ['Demo session', true, 'Active'],
+            ['Printable LR / Receipts', true, 'Active'],
             [
               'Razorpay payments',
               gatewayMode === 'live' || gatewayMode === 'link',
@@ -820,7 +1132,7 @@ function CreateModal({
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal">
         <div className="modal-head">
-          <div><h2>Create {config.singular}</h2><p>Saved through the Node.js API.</p></div>
+          <div><h2>Create {config.singular}</h2><p>Saved locally in this browser demo.</p></div>
           <button className="icon-btn" onClick={onClose}><X /></button>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); onSave(values) }}>
@@ -873,6 +1185,169 @@ export default function App() {
   const [modal, setModal] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [workspaceSearch, setWorkspaceSearch] = useState('')
+  const [error, setError] = useState('')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [liveFleet, setLiveFleet] = useState<LiveTruck[]>(() => {
+    const saved = loadSavedCustomTrucks()
+    const base = createInitialFleet()
+    const known = new Set(base.map((t) => t.vehicleNumber))
+    return [...saved.filter((s) => !known.has(s.vehicleNumber)), ...base]
+  })
+  const [selectedTruckId, setSelectedTruckId] = useState<string | null>(() => createInitialFleet()[0]?.id ?? null)
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [menuFilter, setMenuFilter] = useState('')
+  const [lang, setLang] = useState<AppLang>(() => loadLang())
+  const langRef = useRef<AppLang>(lang)
+  langRef.current = lang
+
+  const changeLang = (next: AppLang) => {
+    setLang(next)
+    langRef.current = next
+    saveLang(next)
+    // Apply immediately across the ENTIRE page (headings, tables, cards, modals, buttons, placeholders)
+    window.setTimeout(() => applyFullAppTranslation(next), 30)
+  }
+
+  useEffect(() => {
+    applyFullAppTranslation(lang)
+    const stop = startTranslationObserver(() => langRef.current)
+    return stop
+  }, [lang, location.pathname, user])
+  const [theme, setTheme] = useState<AppThemeId>(() => getThemeForUser())
+
+  // Load each signed-in user's own saved theme automatically
+  useEffect(() => {
+    if (user?.email) {
+      const next = getThemeForUser(user.email)
+      setTheme(next)
+      setThemeForUser(next, user.email)
+    } else {
+      setThemeForUser(theme, null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.email])
+
+  const changeUserTheme = (next: AppThemeId) => {
+    setTheme(next)
+    setThemeForUser(next, user?.email ?? null)
+  }
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    WORKSPACE: true,
+    DOCUMENTS: true,
+    OPERATIONS: true,
+    NETWORK: true,
+    FINANCE: true,
+    ADMINISTRATION: true
+  })
+  // Auto-expand sidebar group whenever active view changes
+  useEffect(() => {
+    const matchGroup = groups.find((g) => g.items.some((i) => i.to === location.pathname))
+    if (matchGroup) {
+      setOpenGroups((prev) => (prev[matchGroup.label] ? prev : { ...prev, [matchGroup.label]: true }))
+    }
+  }, [location.pathname])
+
+  // Real Cmd/Ctrl + K quick-jump shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        setCmdOpen(true)
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const allNavItems = useMemo(
+    () => groups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.label }))),
+    []
+  )
+  const cmdMatches = useMemo(() => {
+    const q = workspaceSearch.trim().toLowerCase()
+    if (!q) return allNavItems.slice(0, 8)
+    return allNavItems
+      .filter((item) => {
+        const navLoc = NAV_LABELS[item.to]
+        const grpLoc = GROUP_LABELS[item.group]
+        const hay = [
+          item.label,
+          item.group,
+          item.to,
+          navLoc?.hi,
+          navLoc?.gu,
+          grpLoc?.hi,
+          grpLoc?.gu
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+        return hay.includes(q)
+      })
+      .slice(0, 10)
+  }, [allNavItems, workspaceSearch])
+
+  const allGroupsExpanded = groups.every((g) => openGroups[g.label] ?? true)
+  const toggleAllGroups = () => {
+    const nextState = !allGroupsExpanded
+    setOpenGroups(Object.fromEntries(groups.map((g) => [g.label, nextState])))
+  }
+
+  const filteredGroups = useMemo(() => {
+    const q = menuFilter.trim().toLowerCase()
+    if (!q) return groups
+    return groups
+      .map((g) => {
+        const grpLabel = GROUP_LABELS[g.label]
+        const groupMatches = `${g.label} ${grpLabel?.hi ?? ''} ${grpLabel?.gu ?? ''}`.toLowerCase().includes(q)
+        const items = groupMatches
+          ? g.items
+          : g.items.filter((item) => {
+              const loc = NAV_LABELS[item.to]
+              return `${item.label} ${item.to} ${loc?.hi ?? ''} ${loc?.gu ?? ''}`.toLowerCase().includes(q)
+            })
+        return { ...g, items }
+      })
+      .filter((g) => g.items.length > 0)
+  }, [menuFilter])
+
+  // Continuous live telemetry simulation tick (shared across Dashboard, Live 3D Tower & Highway Tracking)
+  useEffect(() => {
+    if (!user) return
+    let last = performance.now()
+    const timer = window.setInterval(() => {
+      const now = performance.now()
+      const dt = Math.min(0.4, (now - last) / 1000)
+      last = now
+      setLiveFleet((prev) => stepFleetSimulation(prev, dt, 1))
+    }, 120)
+    return () => window.clearInterval(timer)
+  }, [user])
+
+  const handleDispatchLiveTruck = (input: {
+    vehicleNumber: string
+    driverName?: string
+    driverPhone?: string
+    customer?: string
+    originCity?: string
+    destinationCity?: string
+    tripRef?: string
+    freightInr?: number
+    bodyType?: TruckBodyType
+  }) => {
+    const truck = createLiveTruckFromInput(input)
+    saveCustomTruck(truck)
+    setLiveFleet((prev) => [truck, ...prev.filter((t) => t.vehicleNumber !== truck.vehicleNumber)])
+    setSelectedTruckId(truck.id)
+    return truck
+  }
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -886,9 +1361,6 @@ export default function App() {
       window.removeEventListener('keydown', onKey)
     }
   }, [mobileOpen])
-  const [error, setError] = useState('')
-  const location = useLocation()
-  const navigate = useNavigate()
 
   const loadWorkspace = async () => {
     setLoadingData(true)
@@ -954,6 +1426,14 @@ export default function App() {
       if (modal === 'trips') {
         const dash = await fetchDashboard()
         setDashboard(dash)
+        handleDispatchLiveTruck({
+          customer: values[0],
+          originCity: values[1],
+          destinationCity: values[2],
+          vehicleNumber: values[3] || `GJ-01-TW-${Date.now().toString().slice(-4)}`,
+          freightInr: Number(values[4]) || 48000,
+          tripRef: row.id
+        })
       }
       setModal(null)
     } catch (err) {
@@ -984,22 +1464,44 @@ export default function App() {
     )
   }
 
+  if (location.pathname.startsWith('/view-bilty/')) {
+    return (
+      <Routes>
+        <Route path="/view-bilty/:lrNumber" element={<PublicBiltyViewPage />} />
+        <Route path="*" element={<Navigate to="/bilty" replace />} />
+      </Routes>
+    )
+  }
+
   if (authChecking) {
-    return <div className="login-shell"><div className="login-card"><p>Checking session…</p></div></div>
+    return (
+      <div className="tw-boot-screen">
+        <div className="tw-boot-card">
+          <div className="tw-boot-mark"><Truck size={24} /></div>
+          <b>Trans<span>Web</span></b>
+          <small>Loading live 3D transport workspace…</small>
+          <div className="tw-boot-bar"><i /></div>
+        </div>
+      </div>
+    )
   }
 
   if (!user) {
     return <PublicSite onSuccess={setUser} />
   }
 
-  const active = location.pathname === '/' ? 'Dashboard' : pathTitle[location.pathname] ?? 'Workspace'
+  const active =
+    location.pathname === '/'
+      ? (NAV_LABELS['/']?.[lang] ?? 'Dashboard')
+      : (NAV_LABELS[location.pathname]?.[lang] ?? pathTitle[location.pathname] ?? 'Workspace')
+  const activeGroupObj = groups.find((g) => g.items.some((i) => i.to === location.pathname))
   const initials = user.name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()
   const fy = `${new Date().getFullYear()}-${(new Date().getFullYear() + 1).toString().slice(-2)}`
 
   return (
     <div className="app-shell tw-3d">
       {mobileOpen && <button type="button" className="sidebar-backdrop" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
-      <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
+      <aside className={`sidebar ${mobileOpen ? 'open' : ''}`} aria-label="Main navigation">
         <div className="brand">
           <div className="brand-mark"><Truck size={18} /></div>
           <div>
@@ -1013,39 +1515,113 @@ export default function App() {
           {user.companyLogo
             ? <img className="company-avatar company-logo" src={user.companyLogo} alt="" />
             : <div className="company-avatar">{initials}</div>}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <b>{user.companyName}</b>
             <small>FY {fy} · Settings</small>
           </div>
         </Link>
 
-        <nav>
-          {groups.map((group) => (
-            <div key={group.label} className="nav-group">
-              <div className="nav-label">{group.label}</div>
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === '/'}
-                  onClick={() => setMobileOpen(false)}
-                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                >
-                  <item.icon size={16} /> {item.label}
-                </NavLink>
-              ))}
+        <div className="tw-nav-tools">
+          <label className="tw-nav-search" aria-label="Filter menu">
+            <Search size={13} />
+            <input
+              type="text"
+              value={menuFilter}
+              onChange={(e) => setMenuFilter(e.target.value)}
+              placeholder={lang === 'hi' ? 'मेनू खोजें…' : lang === 'gu' ? 'મેનૂ શોધો…' : 'Filter menu…'}
+            />
+            {menuFilter && (
+              <button type="button" className="tw-nav-clear" aria-label="Clear filter" onClick={() => setMenuFilter('')}>
+                <X size={12} />
+              </button>
+            )}
+          </label>
+          <button
+            type="button"
+            className="tw-nav-collapse-btn"
+            onClick={toggleAllGroups}
+            title={allGroupsExpanded ? 'Collapse all' : 'Expand all'}
+            aria-label={allGroupsExpanded ? 'Collapse all' : 'Expand all'}
+          >
+            {allGroupsExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+          </button>
+        </div>
+
+        <nav className="tw-nav-scroll">
+          {filteredGroups.length === 0 ? (
+            <div className="tw-nav-empty">
+              <span>{lang === 'hi' ? 'कोई मेनू नहीं मिला' : lang === 'gu' ? 'કોઈ મેનૂ મળ્યું નથી' : 'No menu items match'}</span>
+              <button type="button" onClick={() => setMenuFilter('')}>
+                {lang === 'hi' ? 'फ़िल्टर हटाएं' : lang === 'gu' ? 'ફિલ્ટર દૂર કરો' : 'Clear filter'}
+              </button>
             </div>
-          ))}
+          ) : (
+            filteredGroups.map((group) => {
+              const isSearching = Boolean(menuFilter.trim())
+              const isOpen = isSearching || (openGroups[group.label] ?? true)
+              const hasActive = activeGroupObj?.label === group.label
+              return (
+                <div key={group.label} className={`tw-nav-group ${hasActive ? 'has-active' : ''}`}>
+                  <button
+                    type="button"
+                    className={`tw-nav-group-btn ${isOpen ? 'open' : ''}`}
+                    onClick={() => setOpenGroups((prev) => ({ ...prev, [group.label]: !(prev[group.label] ?? true) }))}
+                    aria-expanded={isOpen}
+                  >
+                    <span className="tw-nav-group-label">
+                      {hasActive && !isOpen && <i className="tw-nav-active-dot" />}
+                      {GROUP_LABELS[group.label]?.[lang] ?? group.label}
+                    </span>
+                    <span className="tw-nav-group-meta">
+                      <em className="tw-nav-count">{group.items.length}</em>
+                      <ChevronDown size={13} className="tw-caret" />
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="tw-nav-items">
+                      {group.items.map((item) => {
+                        const localizedLabel = NAV_LABELS[item.to]?.[lang] ?? item.label
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            end={item.to === '/'}
+                            title={localizedLabel}
+                            onClick={() => setMobileOpen(false)}
+                            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                          >
+                            <item.icon size={16} />
+                            <span className="tw-nav-text">{localizedLabel}</span>
+                            {item.step && <em className="tw-nav-step">{item.step}</em>}
+                            {item.to === '/live-3d' && (
+                              <span className="tw-nav-live-badge"><i /> LIVE</span>
+                            )}
+                          </NavLink>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          )}
         </nav>
 
         <div className="sidebar-bottom">
-          <Link to="/settings" className="help-card" onClick={() => setMobileOpen(false)}>
-            <CircleHelp size={18} />
-            <div><b>Support & settings</b><small>Letterhead, users, branches</small></div>
-          </Link>
+          <button
+            type="button"
+            className="tw-nav-guide-btn"
+            onClick={() => {
+              setMobileOpen(false)
+              setGuideOpen(true)
+            }}
+          >
+            <BookOpen size={14} />
+            <span>{lang === 'hi' ? 'कार्यप्रणाली गाइड (1→8)' : lang === 'gu' ? 'કાર્યપ્રણાલી ગાઇડ (1→8)' : 'Workflow guide (1→8)'}</span>
+          </button>
           <div className="profile">
             <div className="profile-avatar">{initials}</div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <b>{user.name}</b>
               <small>{user.role.replaceAll('_', ' ')}</small>
             </div>
@@ -1059,64 +1635,254 @@ export default function App() {
           <div className="topbar-left">
             <button type="button" className="icon-btn menu-toggle" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu /></button>
             <div className="breadcrumb">
-              Workspace <span>/</span> <b>{active}</b>
+              {location.pathname !== '/' && (
+                <button
+                  type="button"
+                  className="tw-topbar-back"
+                  onClick={() => navigate('/')}
+                  title="Back to Dashboard"
+                >
+                  <ArrowLeft size={14} /> Back
+                </button>
+              )}
+              {activeGroupObj ? (GROUP_LABELS[activeGroupObj.label]?.[lang] ?? activeGroupObj.label) : 'Workspace'} <span>/</span> <b>{active}</b>
             </div>
           </div>
+          <div className="tw-cmd-wrap">
+            <form
+              className="workspace-search"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (cmdMatches[0]) {
+                  navigate(cmdMatches[0].to)
+                  setWorkspaceSearch('')
+                  setCmdOpen(false)
+                  searchInputRef.current?.blur()
+                }
+              }}
+            >
+              <Search size={15} />
+              <input
+                ref={searchInputRef}
+                value={workspaceSearch}
+                onFocus={() => setCmdOpen(true)}
+                onBlur={() => window.setTimeout(() => setCmdOpen(false), 160)}
+                onChange={(e) => {
+                  setWorkspaceSearch(e.target.value)
+                  setCmdOpen(true)
+                }}
+                placeholder={UI_TEXT.searchPlaceholder[lang]}
+                aria-label="Search workspace"
+              />
+              <kbd>⌘ K</kbd>
+            </form>
+            {cmdOpen && (
+              <div className="tw-cmd-dropdown" role="listbox">
+                <div className="tw-cmd-head">{workspaceSearch.trim() ? 'Matching pages' : 'Quick navigation'}</div>
+                {cmdMatches.length === 0 ? (
+                  <div style={{ padding: '12px 10px', fontSize: 12.5, color: '#94a3b8' }}>No matching page found</div>
+                ) : (
+                  cmdMatches.map((item) => (
+                    <button
+                      type="button"
+                      key={item.to}
+                      className="tw-cmd-option"
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        navigate(item.to)
+                        setWorkspaceSearch('')
+                        setCmdOpen(false)
+                      }}
+                    >
+                      <item.icon size={15} />
+                      <span>{NAV_LABELS[item.to]?.[lang] ?? item.label}</span>
+                      <small>{GROUP_LABELS[item.group]?.[lang] ?? item.group}</small>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
           <div className="top-actions">
+            <div className="tw-lang-switch" title="Language / भाषा / ભાષા">
+              {LANG_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.native}
+                  className={lang === opt.id ? 'active' : ''}
+                  onClick={() => changeLang(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="tw-theme-switcher" title="Switch color theme">
+              {THEME_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-label={`Theme: ${opt.label}`}
+                  title={opt.label}
+                  className={`tw-theme-dot ${theme === opt.id ? 'active' : ''}`}
+                  style={{ background: opt.primary }}
+                  onClick={() => changeUserTheme(opt.id)}
+                />
+              ))}
+            </div>
             <span className="demo-chip live"><i /> Online</span>
-            <Link to="/settings" className="icon-btn" title="Settings"><CircleHelp size={18} /></Link>
+            <button type="button" className="icon-btn" title="Transporter Workflow Guide" onClick={() => setGuideOpen(true)}><CircleHelp size={18} /></button>
             <div className="top-divider" />
             <div className="top-user" title={user.name}>{initials}</div>
             <button type="button" className="btn btn-outline logout-top" onClick={logout}><LogOut size={15} /> Sign out</button>
           </div>
         </header>
 
-        <main className="content">
+        <main className={`content ${location.pathname === '/live-3d' ? 'content-live3d' : ''}`}>
           {error && <div className="api-error">{error}</div>}
           <Routes>
-            <Route path="/" element={<Dashboard data={dashboard} loading={loadingData} companyName={user.companyName} />} />
+            <Route
+              path="/"
+              element={
+                <Dashboard
+                  data={dashboard}
+                  loading={loadingData}
+                  companyName={user.companyName}
+                  userName={user.name}
+                  fleet={liveFleet}
+                  selectedTruckId={selectedTruckId}
+                  onSelectTruck={setSelectedTruckId}
+                  onOpenGuide={() => setGuideOpen(true)}
+                  renderInlineModule={(path) => {
+                    switch (path) {
+                      case '/live-3d':
+                        return <LiveOps3DPage fleet={liveFleet} selectedTruckId={selectedTruckId} onSelectTruck={setSelectedTruckId} onDispatchTruck={handleDispatchLiveTruck} />
+                      case '/quotations':
+                        return <QuotationPage />
+                      case '/loading':
+                        return <LoadingSlipPage />
+                      case '/bilty':
+                        return <BiltyPage />
+                      case '/hiring':
+                        return <TruckHiringPage />
+                      case '/memo':
+                        return <MemoPage />
+                      case '/pod':
+                        return <PodPage />
+                      case '/bookings':
+                        return <BookingsPage onDispatchLiveTruck={handleDispatchLiveTruck} />
+                      case '/trips':
+                        return <TripsPage fleet={liveFleet} onSelectTruck={setSelectedTruckId} onDispatchTruck={handleDispatchLiveTruck} />
+                      case '/tracking':
+                        return <TrackingPage fleet={liveFleet} selectedTruckId={selectedTruckId} onSelectTruck={setSelectedTruckId} onTrackVehicle={(truck) => { saveCustomTruck(truck); setLiveFleet((prev) => [truck, ...prev.filter((t) => t.vehicleNumber !== truck.vehicleNumber)]); setSelectedTruckId(truck.id) }} />
+                      case '/attendance':
+                        return <AttendancePage />
+                      case '/parties':
+                        return <NetworkPartiesPage />
+                      case '/fleet':
+                        return <Fleet3DPage records={records.fleet ?? []} onAdd={() => setModal('fleet')} loading={loadingData} />
+                      case '/visiting-card':
+                        return <NetworkExtrasPage user={user} initialTab="visiting" />
+                      case '/credit-notes':
+                        return <NetworkExtrasPage user={user} initialTab="notes" />
+                      case '/billing':
+                        return <FinanceDocumentsPage />
+                      case '/payment-receipts':
+                        return <FinanceDocumentsPage initialMode="receipt" />
+                      case '/paid-advice':
+                        return <FinanceDocumentsPage initialMode="advice" />
+                      case '/expenses':
+                        return <ExpensesPage />
+                      case '/ledgers':
+                        return <LedgersPage />
+                      case '/reports':
+                        return <ReportsPage />
+                      case '/branches':
+                        return <BranchesPage />
+                      case '/users':
+                        return <UsersRolesPage />
+                      case '/letterhead':
+                        return <LetterheadPage user={user} onLogoChange={(logoUrl) => setUser((u) => u ? { ...u, companyLogo: logoUrl } : u)} />
+                      case '/settings':
+                        return <SettingsPage user={user} onUserRefresh={setUser} theme={theme} onThemeChange={changeUserTheme} />
+                      default:
+                        return <BiltyPage />
+                    }
+                  }}
+                />
+              }
+            />
+            <Route
+              path="/live-3d"
+              element={
+                <LiveOps3DPage
+                  fleet={liveFleet}
+                  selectedTruckId={selectedTruckId}
+                  onSelectTruck={setSelectedTruckId}
+                  onDispatchTruck={handleDispatchLiveTruck}
+                />
+              }
+            />
             <Route path="/bilty" element={<BiltyPage />} />
-            <Route path="/loading" element={<OpsDocumentPage kind="loading" />} />
-            <Route path="/quotations" element={<OpsDocumentPage kind="quotation" />} />
-            <Route path="/hiring" element={<OpsDocumentPage kind="hiring" />} />
-            <Route path="/memo" element={<OpsDocumentPage kind="memo" />} />
-            <Route path="/pod" element={<OpsDocumentPage kind="pod" />} />
-            <Route path="/expenses" element={<OpsDocumentPage kind="expense" />} />
+            <Route path="/loading" element={<LoadingSlipPage />} />
+            <Route path="/quotations" element={<QuotationPage />} />
+            <Route path="/hiring" element={<TruckHiringPage />} />
+            <Route path="/memo" element={<MemoPage />} />
+            <Route path="/pod" element={<PodPage />} />
+            <Route path="/bookings" element={<BookingsPage onDispatchLiveTruck={handleDispatchLiveTruck} />} />
+            <Route path="/trips" element={<TripsPage fleet={liveFleet} onSelectTruck={setSelectedTruckId} onDispatchTruck={handleDispatchLiveTruck} />} />
+            <Route path="/expenses" element={<ExpensesPage />} />
+            <Route path="/ledgers" element={<LedgersPage />} />
+            <Route path="/branches" element={<BranchesPage />} />
+            <Route path="/users" element={<UsersRolesPage />} />
             <Route path="/billing" element={<FinanceDocumentsPage />} />
             <Route path="/payment-receipts" element={<FinanceDocumentsPage initialMode="receipt" />} />
             <Route path="/paid-advice" element={<FinanceDocumentsPage initialMode="advice" />} />
             <Route path="/attendance" element={<AttendancePage />} />
-            <Route path="/tracking" element={<TrackingPage />} />
+            <Route
+              path="/tracking"
+              element={
+                <TrackingPage
+                  fleet={liveFleet}
+                  selectedTruckId={selectedTruckId}
+                  onSelectTruck={setSelectedTruckId}
+                  onTrackVehicle={(truck) => {
+                    saveCustomTruck(truck)
+                    setLiveFleet((prev) => [truck, ...prev.filter((t) => t.vehicleNumber !== truck.vehicleNumber)])
+                    setSelectedTruckId(truck.id)
+                  }}
+                />
+              }
+            />
+            <Route
+              path="/fleet"
+              element={
+                <Fleet3DPage
+                  records={records.fleet ?? []}
+                  onAdd={() => setModal('fleet')}
+                  loading={loadingData}
+                />
+              }
+            />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/letterhead" element={<LetterheadPage user={user} onLogoChange={(logoUrl) => setUser((u) => u ? { ...u, companyLogo: logoUrl } : u)} />} />
             <Route path="/directory" element={<Navigate to="/" replace />} />
             <Route path="/posts" element={<Navigate to="/" replace />} />
             <Route path="/visiting-card" element={<NetworkExtrasPage user={user} initialTab="visiting" />} />
             <Route path="/credit-notes" element={<NetworkExtrasPage user={user} initialTab="notes" />} />
-            <Route
-              path="/parties"
-              element={
-                <PartiesPage
-                  customers={records.customers ?? []}
-                  transporters={records.transporters ?? []}
-                  onAddImporter={() => setModal('customers')}
-                  onAddTransporter={() => setModal('transporters')}
-                  loading={loadingData}
-                />
-              }
-            />
+            <Route path="/parties" element={<NetworkPartiesPage />} />
             <Route path="/customers" element={<Navigate to="/parties" replace />} />
             <Route path="/transporters" element={<Navigate to="/parties" replace />} />
             <Route path="/invoices" element={<Navigate to="/billing" replace />} />
             <Route path="/payments" element={<Navigate to="/payment-receipts" replace />} />
-            {Object.keys(moduleConfigs).filter((k) => !['customers', 'transporters', 'bilty', 'reports', 'loading', 'quotations', 'hiring', 'memo', 'pod', 'expenses', 'tracking', 'invoices', 'payments'].includes(k)).map((k) => (
+            {Object.keys(moduleConfigs).filter((k) => !['customers', 'transporters', 'bilty', 'reports', 'loading', 'quotations', 'hiring', 'memo', 'pod', 'expenses', 'tracking', 'invoices', 'payments', 'fleet', 'bookings', 'trips', 'ledgers', 'branches', 'users'].includes(k)).map((k) => (
               <Route
                 key={k}
                 path={`/${k}`}
                 element={<ModulePage module={k} records={records[k] ?? []} onAdd={() => setModal(k)} loading={loadingData} />}
               />
             ))}
-            <Route path="/settings" element={<SettingsPage user={user} onUserRefresh={setUser} />} />
+            <Route path="/settings" element={<SettingsPage user={user} onUserRefresh={setUser} theme={theme} onThemeChange={changeUserTheme} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
@@ -1125,6 +1891,7 @@ export default function App() {
       {modal && (modal === 'customers' || modal === 'transporters')
         ? <PartyRegisterModal type={modal} onClose={() => setModal(null)} onSave={onSave} saving={saving} />
         : modal && <CreateModal module={modal} onClose={() => setModal(null)} onSave={onSave} saving={saving} />}
+      <GuideDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   )
 }

@@ -1,17 +1,15 @@
 # TransportOS
 
-Transport management SaaS starter for One Vision Technology with a React frontend and a Node.js/Express API.
+Standalone frontend demo for One Vision Technology transport management.
 
 ## Stack
 - Frontend: Vite, React, TypeScript, React Router, Lucide React
-- Backend: Node.js, Express, TypeScript, Prisma
-- Database: SQLite (local default via Prisma)
+- Demo storage: browser localStorage
 
 ## Included
-- Auth with JWT (`/api/auth/login`, `/api/auth/me`)
-- Tenant-scoped module CRUD for trips, bookings, quotations, customers, transporters, fleet, loading, LR/bilty, hiring, memo, POD, invoices, payments, expenses, ledgers, tracking, reports, branches, users
-- Live dashboard stats from the API
-- React app that loads and saves data through the backend (no localStorage seed data)
+- Local demo login and module CRUD
+- Browser-local demo data
+- Dashboard, documents, tracking, and network screens
 
 ## Requirements
 - Node.js 20+
@@ -20,21 +18,15 @@ Transport management SaaS starter for One Vision Technology with a React fronten
 ## Setup
 ```bash
 npm install
-npm run db:generate
-npm run db:migrate
-npm run db:seed
 npm run dev
 ```
 
 Frontend: http://localhost:5173  
-API health: http://localhost:4000/api/health
 
 ## Demo login
 - Email: `demo@onevision.in`
-- Password: `Demo@123`
+- Password: `Demo@123` (acceptance is handled locally by the demo)
 
 ## Notes
-- Copy `apps/api/.env.example` to `apps/api/.env` if needed. The starter ships with SQLite (`DATABASE_URL="file:./dev.db"`).
-- Vite proxies `/api` to `http://localhost:4000` during local development.
-- API routes always scope data by the authenticated user's `companyId`.
-- Bank payouts, live GPS providers, GST filing, and messaging integrations are intentionally not executed until real credentials are configured.
+- This repository is frontend-only. It makes no backend/API requests.
+- Demo changes are stored in browser localStorage and can be cleared by removing site data.

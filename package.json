@@ -2,25 +2,19 @@
   "name": "transportos",
   "private": true,
   "version": "1.0.0",
-  "workspaces": ["apps/web", "apps/api"],
+  "workspaces": ["apps/web"],
   "scripts": {
-    "dev": "concurrently \"npm run dev:web\" \"npm run dev:api\"",
+    "dev": "npm run dev:web",
     "dev:web": "npm --workspace apps/web run dev",
-    "dev:api": "npm --workspace apps/api run dev",
-    "build": "npm --workspace apps/web run build && npm --workspace apps/api run db:generate",
+    "build": "npm --workspace apps/web run build",
     "build:web": "npm --workspace apps/web run build",
-    "build:api": "npm --workspace apps/api run build",
-    "start": "npm --workspace apps/api run start:prod",
-    "start:prod": "npm --workspace apps/api run start:prod",
-    "db:generate": "npm --workspace apps/api run db:generate",
-    "db:migrate": "npm --workspace apps/api run db:migrate",
-    "db:seed": "npm --workspace apps/api run db:seed"
+    "start": "npm --workspace apps/web run dev",
+    "preview": "npm --workspace apps/web run preview"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2",
     "typescript": "^5.7.3"
   }
 }

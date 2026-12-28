@@ -79,6 +79,10 @@ function fieldsFor(kind: Kind) {
   ] as const
 }
 
+function statusTone(val: unknown) {
+  return String(val ?? '').toLowerCase().replaceAll(' ', '-')
+}
+
 export default function OpsDocumentPage({ kind }: { kind: Kind }) {
   const [items, setItems] = useState<Record<string, unknown>[]>([])
   const [letterhead, setLetterhead] = useState<Letterhead | null>(null)
@@ -195,11 +199,11 @@ export default function OpsDocumentPage({ kind }: { kind: Kind }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={String(r.id)}>
-                  {kind === 'loading' && <><td className="id-cell">{String(r.slipNumber)}</td><td>{String(r.slipDate ?? '—')}</td><td>{String(r.party ?? '—')}</td><td>{String(r.vehicleNumber)}</td><td><span className="status">{String(r.status)}</span></td></>}
-                  {kind === 'quotation' && <><td className="id-cell">{String(r.quoteNumber)}</td><td>{String(r.customer)}</td><td>{String(r.route)}</td><td className="amount">{formatInr(Number(r.freightAmount))}</td><td><span className="status">{String(r.status)}</span></td></>}
+                  {kind === 'loading' && <><td className="id-cell">{String(r.slipNumber)}</td><td>{String(r.slipDate ?? '—')}</td><td>{String(r.party ?? '—')}</td><td>{String(r.vehicleNumber)}</td><td><span className={`status ${statusTone(r.status)}`}>{String(r.status)}</span></td></>}
+                  {kind === 'quotation' && <><td className="id-cell">{String(r.quoteNumber)}</td><td>{String(r.customer)}</td><td>{String(r.route)}</td><td className="amount">{formatInr(Number(r.freightAmount))}</td><td><span className={`status ${statusTone(r.status)}`}>{String(r.status)}</span></td></>}
                   {kind === 'hiring' && <><td className="id-cell">{String(r.hiringNumber)}</td><td>{String(r.transporter)}</td><td>{String(r.vehicleNumber)}</td><td className="amount">{formatInr(Number(r.freightAmount))}</td><td className="amount">{formatInr(Number(r.balanceAmount))}</td></>}
-                  {kind === 'memo' && <><td className="id-cell">{String(r.memoNumber)}</td><td>{String(r.lrNumber)}</td><td>{String(r.forwarder)}</td><td className="amount">{formatInr(Number(r.amount))}</td><td><span className="status">{String(r.status)}</span></td></>}
-                  {kind === 'pod' && <><td className="id-cell">{String(r.podNumber)}</td><td>{String(r.tripRef || r.lrNumber || '—')}</td><td>{String(r.receiver)}</td><td>{String(r.deliveryDate)}</td><td><span className="status">{String(r.verification)}</span></td></>}
+                  {kind === 'memo' && <><td className="id-cell">{String(r.memoNumber)}</td><td>{String(r.lrNumber)}</td><td>{String(r.forwarder)}</td><td className="amount">{formatInr(Number(r.amount))}</td><td><span className={`status ${statusTone(r.status)}`}>{String(r.status)}</span></td></>}
+                  {kind === 'pod' && <><td className="id-cell">{String(r.podNumber)}</td><td>{String(r.tripRef || r.lrNumber || '—')}</td><td>{String(r.receiver)}</td><td>{String(r.deliveryDate)}</td><td><span className={`status ${statusTone(r.verification)}`}>{String(r.verification)}</span></td></>}
                   {kind === 'expense' && <><td className="id-cell">{String(r.voucherNumber)}</td><td>{String(r.category)}</td><td>{String(r.payee)}</td><td className="amount">{formatInr(Number(r.amount))}</td><td>{String(r.expenseDate)}</td></>}
                   <td><button className="btn btn-outline btn-sm" onClick={() => setView(r)}>View / Print</button></td>
                 </tr>
@@ -213,7 +217,7 @@ export default function OpsDocumentPage({ kind }: { kind: Kind }) {
       {open && (
         <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false) }}>
           <div className="modal modal-wide">
-            <div className="modal-head"><div><h2>{info.createLabel}</h2><p>Saved to your company workspace via API.</p></div><button className="icon-btn" onClick={() => setOpen(false)}><X /></button></div>
+            <div className="modal-head"><div><h2>{info.createLabel}</h2><p>Saved locally in this browser demo workspace.</p></div><button className="icon-btn" onClick={() => setOpen(false)}><X /></button></div>
             <div className="modal-body-pad">
               <div className="form-grid">
                 {fieldDefs.map(([id, label, type]) => (

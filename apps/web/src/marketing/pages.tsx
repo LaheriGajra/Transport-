@@ -4,7 +4,7 @@ import {
   faqItems, marketingCerts, marketingFeatures, marketingPlans, marketingReviews
 } from './content'
 import { getProduct, products } from './products'
-import HeroPreview from './HeroPreview'
+import Hero3D from './Hero3D'
 
 const homeModules = [
   ['Lorry Receipt / Bilty', 'Print-ready multi-copy LR with party, truck and freight'],
@@ -34,7 +34,7 @@ export function HomePage() {
               <Link to="/login" className="tw-btn tw-btn-light tw-btn-lg">Transporter login</Link>
             </div>
           </div>
-          <HeroPreview />
+          <Hero3D />
         </div>
       </section>
 
@@ -243,7 +243,7 @@ export function ProductDetailPage() {
               <Link to="/register" className="tw-btn tw-btn-light tw-btn-lg">Create company</Link>
             </div>
           </div>
-          <HeroPreview />
+          <Hero3D />
         </div>
       </section>
       <div className="tw-wrap">
