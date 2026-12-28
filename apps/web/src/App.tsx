@@ -1283,8 +1283,10 @@ export default function App() {
           item.to,
           navLoc?.hi,
           navLoc?.gu,
+          navLoc?.mr,
           grpLoc?.hi,
-          grpLoc?.gu
+          grpLoc?.gu,
+          grpLoc?.mr
         ]
           .filter(Boolean)
           .join(' ')
@@ -1306,12 +1308,12 @@ export default function App() {
     return groups
       .map((g) => {
         const grpLabel = GROUP_LABELS[g.label]
-        const groupMatches = `${g.label} ${grpLabel?.hi ?? ''} ${grpLabel?.gu ?? ''}`.toLowerCase().includes(q)
+        const groupMatches = `${g.label} ${grpLabel?.hi ?? ''} ${grpLabel?.gu ?? ''} ${grpLabel?.mr ?? ''}`.toLowerCase().includes(q)
         const items = groupMatches
           ? g.items
           : g.items.filter((item) => {
               const loc = NAV_LABELS[item.to]
-              return `${item.label} ${item.to} ${loc?.hi ?? ''} ${loc?.gu ?? ''}`.toLowerCase().includes(q)
+              return `${item.label} ${item.to} ${loc?.hi ?? ''} ${loc?.gu ?? ''} ${loc?.mr ?? ''}`.toLowerCase().includes(q)
             })
         return { ...g, items }
       })
@@ -1528,7 +1530,7 @@ export default function App() {
               type="text"
               value={menuFilter}
               onChange={(e) => setMenuFilter(e.target.value)}
-              placeholder={lang === 'hi' ? 'मेनू खोजें…' : lang === 'gu' ? 'મેનૂ શોધો…' : 'Filter menu…'}
+              placeholder={lang === 'hi' ? 'मेनू खोजें…' : lang === 'gu' ? 'મેનૂ શોધો…' : lang === 'mr' ? 'मेनू शोधा…' : 'Filter menu…'}
             />
             {menuFilter && (
               <button type="button" className="tw-nav-clear" aria-label="Clear filter" onClick={() => setMenuFilter('')}>
@@ -1550,9 +1552,9 @@ export default function App() {
         <nav className="tw-nav-scroll">
           {filteredGroups.length === 0 ? (
             <div className="tw-nav-empty">
-              <span>{lang === 'hi' ? 'कोई मेनू नहीं मिला' : lang === 'gu' ? 'કોઈ મેનૂ મળ્યું નથી' : 'No menu items match'}</span>
+              <span>{lang === 'hi' ? 'कोई मेनू नहीं मिला' : lang === 'gu' ? 'કોઈ મેનૂ મળ્યું નથી' : lang === 'mr' ? 'कोणतेही मेनू आढळले नाही' : 'No menu items match'}</span>
               <button type="button" onClick={() => setMenuFilter('')}>
-                {lang === 'hi' ? 'फ़िल्टर हटाएं' : lang === 'gu' ? 'ફિલ્ટર દૂર કરો' : 'Clear filter'}
+                {lang === 'hi' ? 'फ़िल्टर हटाएं' : lang === 'gu' ? 'ફિલ્ટર દૂર કરો' : lang === 'mr' ? 'फिल्टर काढा' : 'Clear filter'}
               </button>
             </div>
           ) : (
@@ -1617,7 +1619,7 @@ export default function App() {
             }}
           >
             <BookOpen size={14} />
-            <span>{lang === 'hi' ? 'कार्यप्रणाली गाइड (1→8)' : lang === 'gu' ? 'કાર્યપ્રણાલી ગાઇડ (1→8)' : 'Workflow guide (1→8)'}</span>
+            <span>{lang === 'hi' ? 'कार्यप्रणाली गाइड (1→8)' : lang === 'gu' ? 'કાર્યપ્રણાલી ગાઇડ (1→8)' : lang === 'mr' ? 'कार्यपद्धती मार्गदर्शिका (1→8)' : 'Workflow guide (1→8)'}</span>
           </button>
           <div className="profile">
             <div className="profile-avatar">{initials}</div>
