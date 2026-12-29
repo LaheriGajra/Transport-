@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "npm run dev:web",
     "dev:web": "npm --workspace apps/web run dev",
-    "build": "npm --workspace apps/web run build",
-    "build:web": "npm --workspace apps/web run build",
+    "build": "npm --workspace apps/web run build && node scripts/sync-dist.mjs",
+    "build:web": "npm --workspace apps/web run build && node scripts/sync-dist.mjs",
     "start": "npm --workspace apps/web run dev",
     "preview": "npm --workspace apps/web run preview"
   },
